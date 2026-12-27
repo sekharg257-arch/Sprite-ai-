@@ -23,7 +23,7 @@ _TEXT_EXTS = frozenset(
     {".md", ".py", ".ts", ".tsx", ".js", ".jsx", ".rs", ".toml", ".yaml", ".yml", ".json", ".txt", ".css", ".html", ".sh", ".ps1"}
 )
 _MAX_SCAN_FILES = 400
-_MAX_FILE_BYTES = 180_000
+_MAX_FILE_BYTES = 4_000_000
 
 
 @dataclass(frozen=True)
@@ -234,6 +234,36 @@ ENGINE_SPECS: dict[str, EngineSpec] = {
         "license_isolated", license_note="AGPLv3",
         install_hint="Kept isolated for AGPLv3 boundary; built-in piper.exe & edge-tts already available",
         default_enabled=False,
+    ),
+    "public-apis": EngineSpec(
+        "public-apis", "knowledge", "Curated directory of free/public REST APIs across categories (searchable live)",
+        "wired_live", license_note="MIT",
+        install_hint="Live file search wired via engine_repo_search",
+    ),
+    "public-api-lists": EngineSpec(
+        "public-api-lists", "knowledge", "Structured list of public developer APIs (searchable live)",
+        "wired_live", license_note="MIT",
+        install_hint="Live file search wired via engine_repo_search",
+    ),
+    "api-mega-list": EngineSpec(
+        "API-mega-list", "knowledge", "Categorized catalog of 11,860+ APIs & 289 MCP servers (read-only reference)",
+        "wired_live", license_note="unspecified (read-only reference)",
+        install_hint="Live file search wired via engine_repo_search",
+    ),
+    "hermes-agent-self-evolution": EngineSpec(
+        "hermes-agent-self-evolution", "orchestration", "Hermes evolutionary prompt/instruction evaluation & regression harness",
+        "searchable_repo", license_note="MIT",
+        install_hint="Inspect/search files live via engine_repo_search",
+    ),
+    "hermes-official-plugins": EngineSpec(
+        "hermes-official-plugins", "agents", "25+ official Hermes plugin references (Google, Spotify, HomeAssistant, security, MCP, memory-wiki)",
+        "searchable_repo", license_note="MIT",
+        install_hint="Inspect/search files live via engine_repo_search",
+    ),
+    "hermes-webui": EngineSpec(
+        "hermes-webui", "ui_media", "Lightweight Python + vanilla JS 3-panel WebUI reference for Hermes Agent",
+        "searchable_repo", license_note="MIT",
+        install_hint="Inspect/search files live via engine_repo_search",
     ),
 }
 

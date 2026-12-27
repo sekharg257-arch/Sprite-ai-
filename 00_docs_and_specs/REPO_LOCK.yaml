@@ -81,7 +81,7 @@ repos:
     url: https://github.com/NousResearch/hermes-agent.git
     license: "MIT"
     role: gateway_and_plugin_contract
-    commit_sha: "b0e6904a8d70ba3f4d2bb716ea09ab720d3ceade"
+    commit_sha: "0950c0b5d6b6d234b54156cfaa8096ac064a7f51"
   - name: scientific-agent-skills
     url: https://github.com/K-Dense-AI/scientific-agent-skills.git
     license: "MIT"
@@ -122,3 +122,33 @@ repos:
     license: "AGPL-3.0 (gateway/relay/selfhost/supabase) | Apache-2.0 (connector/mobile/packages/skills/docs)"
     role: isolated_reference_plus_sprite_ring_clean_room
     commit_sha: "95d8db7b9c5d9f0554c88777f215bd37804bd83a"
+  - name: public-apis
+    url: https://github.com/public-apis/public-apis.git
+    license: "MIT"
+    role: public_api_directory_reference
+    commit_sha: "3a41692979ac7ae6ea283265f237d3e13df79bff"
+  - name: public-api-lists
+    url: https://github.com/public-api-lists/public-api-lists.git
+    license: "MIT"
+    role: public_api_directory_reference
+    commit_sha: "6491e2fb2bc32dc7955b95ef6f64001d1b0db764"
+  - name: API-mega-list
+    url: https://github.com/cporter202/API-mega-list.git
+    license: "unspecified (read-only reference)"
+    role: api_and_mcp_catalog_reference
+    commit_sha: "2ee9576f2b6442a85b58506b069ff9ebe1be7437"
+  - name: hermes-agent-self-evolution
+    url: https://github.com/NousResearch/hermes-agent-self-evolution.git
+    license: "MIT"
+    role: evolutionary_prompt_eval_reference
+    commit_sha: "f2f35d5e4248820b092d25c17641792577e57f65"
+  - name: hermes-official-plugins
+    url: https://github.com/NousResearch/hermes-official-plugins.git
+    license: "MIT"
+    role: plugin_reference_pack
+    commit_sha: "4ee5f2e99f354acd93753763439c268fa40af808"
+  - name: hermes-webui
+    url: https://github.com/nesquena/hermes-webui.git
+    license: "MIT"
+    role: webui_reference
+    commit_sha: "d36cd8ee91d97703a0282cd8906b3764db32e746"
