@@ -1475,6 +1475,7 @@ dependencies = [
  "clap",
  "dotenvy",
  "futures-util",
+ "reqwest",
  "serde",
  "serde_json",
  "sprite-core",
