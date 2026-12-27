@@ -175,7 +175,7 @@ impl ModelRouter {
                 ),
                 "nvidia_nim" => (
                     "https://integrate.api.nvidia.com/v1/chat/completions",
-                    "nvidia/llama-3.1-nemotron-70b-instruct",
+                    "nvidia/nemotron-3.5-lightning-30b-a3b",
                     "NVIDIA_API_KEY",
                     &[],
                 ),

@@ -290,7 +290,11 @@ class SelfHealEngine:
         recovered = False
         retry_recommended = False
 
-        if any(k in low for k in ("11434", "connect", "connection refused", "all connection attempts failed", "ollama")):
+        is_http_400 = "400" in low or "context length" in low or "longer than the context" in low
+        if is_http_400:
+            actions.append("prompt_compaction_recommended")
+            retry_recommended = True
+        elif any(k in low for k in ("11434", "connection refused", "all connection attempts failed", "connecterror", "unreachable")):
             res = await self._restart_ollama_gpu0()
             actions.append(str(res.get("action")))
             if res.get("ok"):

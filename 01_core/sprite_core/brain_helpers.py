@@ -7,7 +7,7 @@ from typing import Any
 
 WAKE_PREFIX_RE = re.compile(r"^\s*(?:uh+|um+|ah+|er+|hmm+|well|so|like)[,:\s]+", re.IGNORECASE)
 WAKE_NAME_RE = re.compile(r"^\s*(?:hey|hi|ok|okay)?\s*(?:sprite|spidey|jarvis|spide)[,:\s]+", re.IGNORECASE)
-POLITE_PREFIX_RE = re.compile(r"^\s*(?:can you|could you|please|would you|hey|uh+|um+|ah+)[,:\s]+", re.IGNORECASE)
+POLITE_PREFIX_RE = re.compile(r"^\s*(?:(?:can|cna|could|would)\s+you|please|hey|uh+|um+|ah+)[,:\s]+", re.IGNORECASE)
 EMOJI_RE = re.compile(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]+")
 SAVE_MEM_RE = re.compile(r"\[SAVE_MEMORY:\s*([^=\]]+?)=(.+?)\]", re.IGNORECASE)
 HEAVY_QUERY_RE = re.compile(

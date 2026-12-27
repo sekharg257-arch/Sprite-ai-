@@ -177,3 +177,36 @@ async def test_eval_self_heal_uses_fts5_and_signals_reload(tmp_path: Path) -> No
     req = engine.consume_reload_request()
     assert req is not None and req["path"] == "01_core/demo.py"
     assert engine.consume_reload_request() is None
+
+
+@pytest.mark.asyncio
+async def test_eval_context_overflow_and_compound_vscode_regression(tmp_path: Path) -> None:
+    from sprite_models.ollama_adapter import _compact_messages
+
+    # 1. Context compaction trims oversized system prompt + tail cleanly
+    huge = [{"role": "system", "content": "X" * 10000}] + [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"turn {i} " + "y" * 100}
+        for i in range(12)
+    ]
+    compacted = _compact_messages(huge, sys_char_cap=1200, max_tail=4)
+    assert len(compacted) == 5
+    assert len(compacted[0]["content"]) == 1200
+    assert "turn 11" in compacted[-1]["content"]
+
+    # 2. Self-heal does NOT falsely report Ollama restarted on HTTP 400 context overflow
+    engine = SelfHealEngine(tmp_path, tmp_path / "data")
+    rec = await engine.recover_runtime("Ollama 400 for model 'qwen3.5:2b': the prompt is longer than the context length")
+    assert rec["recovered"] is False
+    assert "prompt_compaction_recommended" in rec["actions"]
+
+    # 3. Compound typo command "cna you open vs code build app for fruitshop" opens VS Code
+    rt = bootstrap_runtime(load_settings(), db_path=tmp_path / "vs.db")
+    rt.router.registries.models.register("ollama", _FakeModel("Okay."))
+    try:
+        with patch("sprite_core.bootstrap_runtime.open_app", return_value={"ok": True, "launched": "vscode"}) as mock_open:
+            res = await rt.brain.respond("cna you open vs code build app for fruitshop")
+            assert res["tool"] == "open_app"
+            assert "vscode" in res["reply"].lower()
+            mock_open.assert_called_once()
+    finally:
+        rt.memory.close()

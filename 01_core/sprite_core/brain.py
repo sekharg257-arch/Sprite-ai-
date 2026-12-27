@@ -58,9 +58,9 @@ _READONLY_MAP = {
 ALLOWED_REPO_MODES = frozenset({"all", "smart", "pinned", "off"})
 ALLOWED_NUM_CTX = frozenset({2048, 4096, 8192})
 _CTX_BUDGETS: dict[int, tuple[int, int]] = {
-    2048: (2400, 1200),
-    4096: (4800, 3200),
-    8192: (9600, 7200),
+    2048: (1200, 600),
+    4096: (2200, 1200),
+    8192: (3600, 2400),
 }
 
 JARVIS_SYSTEM_PROMPT = """You are Sprite (wake words: Sprite / Spidey), a warm, natural, intelligent voice assistant — talk like a real human conversation partner (like ChatGPT Voice Mode or JARVIS), NOT a robotic chatbot.
@@ -1090,14 +1090,36 @@ class SpriteBrain:
                 "activity": ActivityTag.CODE,
             }
 
-        # Open folder or app (never intercept compound "open X and text ...")
+        # Open folder or app (handles compound phrasing like "open vs code and build app for fruitshop")
         m_open = re.match(
-            r"^(?:(?:can|could)\s+(?:you\s+)?|please\s+)?(?:open|launch|start|find)\s+(.+?)\??$",
+            r"^(?:(?:can|cna|could)\s+(?:you\s+)?|please\s+)?(?:open|launch|start|find)\s+(vs\s+code|vscode|whatsapp|whatapp|notepad|calculator|calc|chrome|edge|explorer|terminal|cmd|settings|camera|paint|task\s+manager|youtube)(?:\s+(?:and\s+)?(.+))?\??$",
             text,
             re.IGNORECASE,
         )
         if m_open:
-            target = m_open.group(1).strip(" .?!")
+            app_tok = m_open.group(1).strip()
+            extra_goal = (m_open.group(2) or "").strip()
+            out = await self._run_tool("local", "open_app", {"app_name": app_tok}, summary=f"Open app {app_tok}")
+            ok = bool(out["outcome"].get("ok"))
+            raw_res = str(out["outcome"].get("result", ""))
+            parsed = self._parse_tool_dict(raw_res)
+            if ok and parsed.get("ok"):
+                launched = parsed.get("launched") or app_tok
+                if extra_goal:
+                    return {
+                        "reply": f"Opened {launched}. I can't write full multi-file apps straight inside VS Code automatically yet, so open your project folder there or ask me here to generate the starter files for '{extra_goal}'.",
+                        "tool": "open_app",
+                        "activity": ActivityTag.CODE,
+                    }
+                return {"reply": f"Opening {launched}.", "tool": "open_app", "activity": ActivityTag.NONE}
+
+        m_open_any = re.match(
+            r"^(?:(?:can|cna|could)\s+(?:you\s+)?|please\s+)?(?:open|launch|start|find)\s+(.+?)\??$",
+            text,
+            re.IGNORECASE,
+        )
+        if m_open_any:
+            target = m_open_any.group(1).strip(" .?!")
             if target.lower() in USER_FOLDERS:
                 out = await self._run_tool("local", "open_folder", {"folder_name": target.lower()}, summary=f"Open folder {target}")
                 return {"reply": f"Opened {target} folder." if out["outcome"].get("ok") else str(out["outcome"]), "tool": "open_folder"}

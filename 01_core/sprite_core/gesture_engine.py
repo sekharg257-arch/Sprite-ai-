@@ -166,6 +166,8 @@ class OpenCVGestureEngine:
         self._camera_index = 0
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._ready_event = threading.Event()
+        self._window_active = False
         self._latest_jpeg: bytes | None = None
         self._last_gesture = "NONE"
         self._last_gesture_at = 0.0
@@ -197,6 +199,7 @@ class OpenCVGestureEngine:
             "cv2_version": ver,
             "running": self.is_running(),
             "show_window": self._show_window,
+            "window_active": self._window_active,
             "camera_index": self._camera_index,
             "last_gesture": self._last_gesture,
             "last_gesture_age_s": age,
@@ -216,16 +219,22 @@ class OpenCVGestureEngine:
         self._camera_index = int(camera_index)
         self._show_window = bool(show_window)
         self._last_error = ""
+        self._window_active = False
+        self._ready_event.clear()
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="sprite-opencv-gestures", daemon=True)
         self._thread.start()
-        time.sleep(0.35)
-        if not self.is_running() and self._last_error:
-            return {"ok": False, "error": self._last_error}
+        self._ready_event.wait(timeout=2.5)
+        if not self.is_running():
+            return {"ok": False, "error": self._last_error or "camera_failed_to_start"}
+        if self._show_window and not self._window_active:
+            msg = f"OpenCV camera running in headless mode (GUI unavailable: {self._last_error or 'window init failed'})."
+        else:
+            msg = "OpenCV live camera and hands-free gesture window opened (Palm=Wake, Swipe=Track, Peace=Play/Pause, High/Low=Volume, Fist=Pause, Q/Esc=Close)."
         return {
             **self.status(),
             "started": True,
-            "message": "OpenCV live camera and hands-free gesture window opened (Palm=Wake, Swipe=Track, Peace=Play/Pause, High/Low=Volume, Fist=Pause, Q/Esc=Close).",
+            "message": msg,
         }
 
     def stop(self) -> dict[str, Any]:
@@ -290,12 +299,19 @@ class OpenCVGestureEngine:
             prev_t = time.monotonic()
 
             if self._show_window:
-                cv2.namedWindow(_WINDOW_TITLE, cv2.WINDOW_NORMAL)
                 try:
-                    cv2.setWindowProperty(_WINDOW_TITLE, cv2.WND_PROP_TOPMOST, 1)
+                    cv2.namedWindow(_WINDOW_TITLE, cv2.WINDOW_NORMAL)
+                    try:
+                        cv2.setWindowProperty(_WINDOW_TITLE, cv2.WND_PROP_TOPMOST, 1)
+                    except Exception as exc:
+                        _LOG.debug("topmost unsupported: %s", exc)
+                    window_created = True
+                    self._window_active = True
                 except Exception as exc:
-                    _LOG.debug("topmost unsupported: %s", exc)
-                window_created = True
+                    self._last_error = f"gui_window_unavailable: {exc}"
+                    _LOG.warning("OpenCV GUI window unavailable, falling back to headless capture: %s", exc)
+                    self._show_window = False
+            self._ready_event.set()
 
             while self._running:
                 ok, frame = cap.read()
@@ -347,6 +363,8 @@ class OpenCVGestureEngine:
             self._last_error = f"{type(exc).__name__}: {exc}"
             _LOG.warning("OpenCV gesture loop error: %s", self._last_error)
         finally:
+            self._ready_event.set()
+            self._window_active = False
             self._running = False
             if cap is not None:
                 try:

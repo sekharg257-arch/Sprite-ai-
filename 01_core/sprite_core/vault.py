@@ -26,13 +26,13 @@ ALLOWED_API_KEYS: dict[str, dict[str, str]] = {
         "provider": "nvidia_nim",
         "label": "NVIDIA NIM",
         "base_url": "https://integrate.api.nvidia.com/v1",
-        "default_model": "nvidia/llama-3.1-nemotron-70b-instruct",
+        "default_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
     },
     "GEMINI_API_KEY": {
         "provider": "gemini",
         "label": "Google Gemini",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-3.5-flash-lite",
     },
 }
 
