@@ -1,0 +1,8 @@
+profile: tier_3_48gb
+primary_llm:
+  provider: ollama
+  model: "nemotron-3-nano:30b"
+  quantization: "NVFP4"
+  context_window: 32768
+  unload_before_voice_gpu: false
+voice_mode: "personaplex_wsl_quantized"

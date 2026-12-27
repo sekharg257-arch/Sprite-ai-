@@ -1,0 +1,41 @@
+# Upstream reference snapshots (shallow, pinned in 00_docs_and_specs/REPO_LOCK.yaml)
+13_vendor_reference/
+
+# Legacy projects & local working dirs (do not auto-commit large vendored trees)
+12_legacy_projects/
+OpenUltron/
+syam_skydive/
+
+# Local models, binaries & runtime state
+*.gguf
+*.safetensors
+*.onnx
+*.bin
+*.dpapi
+contacts.json
+twring_state.json
+twring_requests.md
+*.tmp
+*.bak
+06_computer_use/deskdive_mcp/bin/
+07_browser_engine/obscura_bin/bin/
+data/
+memory_store/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+.venv/
+*.egg-info/
+node_modules/
+dist/
+sprite_rs/target/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log

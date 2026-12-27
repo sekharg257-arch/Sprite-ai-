@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sprite-spider-ai"
+version = "2.0.0"
+description = "SPRITE — Spider-Man themed local JARVIS-style AI assistant (Spider Protocol)"
+requires-python = ">=3.10"
+dependencies = ["pyttsx3>=2.90", "SpeechRecognition>=3.10", "Pillow>=10.0", "psutil>=5.9"]
+
+[project.optional-dependencies]
+windows = ["pycaw>=20230407", "comtypes>=1.2"]
+voice-local = ["faster-whisper>=1.0"]
+voice = ["PyAudio>=0.2.14"]
+
+[tool.setuptools]
+packages = ["sprite_pkg"]

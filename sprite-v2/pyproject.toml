@@ -1,0 +1,22 @@
+[project]
+name = "sprite-v2"
+version = "2.1.0"
+description = "SPRITE v2 — Spider Protocol: local-first Windows Voice OS Agent"
+requires-python = ">=3.11,<3.14"
+dependencies = []
+
+[project.optional-dependencies]
+desktop = [
+    "pywinauto>=0.6.8; sys_platform == 'win32'",
+    "pyautogui>=0.9.54; sys_platform == 'win32'",
+    "pygetwindow>=0.0.9; sys_platform == 'win32'",
+]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+sprite = "sprite_app:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]

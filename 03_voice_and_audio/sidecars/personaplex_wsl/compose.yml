@@ -1,0 +1,10 @@
+# Opt-in PersonaPlex GPU sidecar (--profile voice-gpu). Never co-load with Ollama on <=24 GB VRAM.
+services:
+  personaplex:
+    build: .
+    profiles: ["voice-gpu"]
+    ports:
+      - "127.0.0.1:8998:8998"
+    environment:
+      - PERSONAPLEX_CPU_OFFLOAD=1
+    restart: "no"

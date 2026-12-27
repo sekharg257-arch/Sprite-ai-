@@ -1,0 +1,9 @@
+# SPRITE core (Windows laptop)
+pyttsx3>=2.90
+SpeechRecognition>=3.10
+PyAudio>=0.2.14
+Pillow>=10.0
+psutil>=5.9
+# Windows-only volume control (ignored / fails harmlessly elsewhere)
+pycaw>=20230407; sys_platform == "win32"
+comtypes>=1.2; sys_platform == "win32"

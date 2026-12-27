@@ -1,0 +1,14 @@
+profile: tier_2_24gb
+primary_llm:
+  provider: ollama
+  model: "qwen2.5-coder:14b"
+  context_window: 16384
+  unload_before_voice_gpu: true
+heavy_reasoning_fallback:
+  provider: nvidia_nim
+  model: "nvidia/nemotron-3-nano-30b-a3b"
+  api_key_env: NVIDIA_API_KEY
+embedder:
+  provider: ollama
+  model: "nomic-embed-text"
+voice_mode: "whisper_local"

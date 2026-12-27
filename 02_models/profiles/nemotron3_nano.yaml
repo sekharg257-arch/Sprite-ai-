@@ -1,0 +1,25 @@
+profile: nemotron3_nano
+model_family: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B"
+architecture: "MoE Mamba-2 + GQA (~31.6B total / ~3.2-3.5B active)"
+license: "NVIDIA Open Model License"
+vram_requirements:
+  bf16_gb: 65
+  fp8_gb: 33
+  nvfp4_gb: 21
+recommended_routes:
+  tier_1_laptop_6gb:
+    provider: openrouter
+    model: "nvidia/nemotron-3-nano-30b-a3b"
+    api_key_env: OPENROUTER_API_KEY
+    local_fallback: "ollama:qwen3.5:2b"
+  nvidia_nim:
+    provider: nvidia_nim
+    model: "nvidia/llama-3.1-nemotron-70b-instruct"
+    api_key_env: NVIDIA_API_KEY
+    base_url: "https://integrate.api.nvidia.com/v1"
+  tier_3_4_local:
+    provider: ollama
+    model: "nemotron-3-nano:30b"
+    context_window_default: 32768
+    context_window_deep_doc: 131072
+    unload_before_voice_gpu: false

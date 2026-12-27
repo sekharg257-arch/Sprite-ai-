@@ -1,0 +1,9 @@
+[sprite]
+host = "127.0.0.1"
+port = 8000
+model = ""
+timeout = 120.0
+redact = true
+open_browser = true
+ultron_cmd = ""
+repo = ""

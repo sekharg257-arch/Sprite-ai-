@@ -1,0 +1,32 @@
+{
+  "assistant_name": "SPRITE",
+  "hero_name": "Sprite, the Spider-AI",
+  "codename": "Spider Protocol",
+  "wake_words": ["sprite", "spider", "hey sprite", "ok sprite"],
+  "voice_rate": 175,
+  "voice_id_contains": "",
+  "ollama_enabled": true,
+  "ollama_url": "http://localhost:11434/api/generate",
+  "ollama_model": "llama3.2",
+  "browser": "default",
+  "apps": {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "gmail": "https://mail.google.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "instagram": "https://www.instagram.com",
+    "spotify web": "https://open.spotify.com",
+    "chatgpt": "https://chatgpt.com",
+    "notepad": "notepad",
+    "calculator": "calc",
+    "paint": "mspaint",
+    "file explorer": "explorer",
+    "task manager": "taskmgr",
+    "chrome": "chrome",
+    "edge": "msedge",
+    "code": "code",
+    "vs code": "code",
+    "terminal": "cmd",
+    "settings": "ms-settings:"
+  }
+}

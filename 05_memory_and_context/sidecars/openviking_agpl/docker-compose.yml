@@ -1,0 +1,10 @@
+# Disabled-by-default AGPLv3 external sidecar — ZERO code imported into sprite_core.
+# Enable explicitly only for private/personal use:
+#   docker compose -f 05_memory_and_context/sidecars/openviking_agpl/docker-compose.yml --profile agpl-openviking up -d
+services:
+  openviking-agpl:
+    build: ../../../13_vendor_reference/OpenViking
+    profiles: ["agpl-openviking"]
+    ports:
+      - "127.0.0.1:1933:1933"
+    restart: "no"

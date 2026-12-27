@@ -1,0 +1,27 @@
+services:
+  obscura:
+    image: h4ckf0r0day/obscura
+    profiles: ["core", "browser"]
+    ports:
+      - "127.0.0.1:9222:9222"
+    restart: unless-stopped
+
+  personaplex:
+    build: ../03_voice_and_audio/sidecars/personaplex_wsl
+    profiles: ["voice-gpu"]
+    gpus: all
+    ports:
+      - "127.0.0.1:8998:8998"
+
+  noca-openshell:
+    image: ghcr.io/ai-openshell/openshell:latest
+    profiles: ["sandbox"]
+    network_mode: "none"
+    read_only: true
+
+  openviking-agpl:
+    # Disabled by default: AGPLv3 external HTTP service — zero code imported into sprite_core
+    build: ../13_vendor_reference/OpenViking
+    profiles: ["agpl-openviking"]
+    ports:
+      - "127.0.0.1:1933:1933"

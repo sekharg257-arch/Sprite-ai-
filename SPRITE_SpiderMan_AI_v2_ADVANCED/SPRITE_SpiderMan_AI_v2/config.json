@@ -1,0 +1,43 @@
+{
+  "assistant_name": "SPRITE",
+  "wake_words": ["sprite", "spider", "hey sprite", "ok sprite"],
+  "voice_rate": 175,
+  "voice_id_contains": "",
+  "stt_provider": "google",
+  "whisper_model": "tiny",
+  "tts_enabled": true,
+  "llm_provider": "auto",
+  "ollama_url": "http://localhost:11434/api/generate",
+  "ollama_model": "llama3.2",
+  "llm_base_url": "http://localhost:1234/v1",
+  "llm_model": "local-model",
+  "llm_api_key_env": "SPRITE_LLM_API_KEY",
+  "plugins_enabled": true,
+  "confirm_destructive": true,
+  "apps": {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "gmail": "https://mail.google.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "instagram": "https://www.instagram.com",
+    "spotify web": "https://open.spotify.com",
+    "chatgpt": "https://chatgpt.com",
+    "notepad": "notepad",
+    "calculator": "calc",
+    "paint": "mspaint",
+    "file explorer": "explorer",
+    "task manager": "taskmgr",
+    "chrome": "chrome",
+    "edge": "msedge",
+    "code": "code",
+    "vs code": "code",
+    "terminal": "cmd",
+    "settings": "ms-settings:"
+  },
+  "routines": {
+    "morning routine": ["what is the time", "open gmail", "weather in Delhi"],
+    "movie mode": ["open youtube", "volume up"],
+    "study mode": ["play lofi music"],
+    "night mode": ["lock my laptop"]
+  }
+}

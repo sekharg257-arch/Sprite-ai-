@@ -1,0 +1,43 @@
+[sprite]
+hardware_tier = "tier_1_hybrid"
+data_dir = "./data"
+bind_host = "127.0.0.1"
+server_port = 8000
+
+[budgets]
+max_system_tokens = 2500
+max_skill_index_tokens = 2000
+max_active_skills = 5
+max_active_skill_tokens = 6000
+max_memory_tokens = 4000
+max_vision_tokens = 3000
+max_turn_tokens = 24000
+max_agent_steps = 12
+
+[policy]
+default_approval_ttl_seconds = 30
+require_voiceprint_for_tier3 = true
+allow_hot_load_unsigned_code = false
+redact_env_keys = [
+  "OPENAI_API_KEY",
+  "OPENROUTER_API_KEY",
+  "NVIDIA_API_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "DISCORD_TOKEN",
+]
+
+[engine]
+default = "ollama"
+fallback = "openrouter"
+
+[tools.mcp.servers.deskdive]
+transport = "stdio"
+command = "./06_computer_use/deskdive_mcp/bin/deskdive.exe"
+args = ["mcp"]
+enabled = true
+
+[tools.mcp.servers.agentmemory]
+transport = "stdio"
+command = "npx"
+args = ["-y", "@agentmemory/mcp"]
+enabled = false

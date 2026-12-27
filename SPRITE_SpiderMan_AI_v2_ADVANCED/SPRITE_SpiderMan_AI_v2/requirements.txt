@@ -1,0 +1,12 @@
+# SPRITE v2 core
+pyttsx3>=2.90
+SpeechRecognition>=3.10
+PyAudio>=0.2.14
+Pillow>=10.0
+psutil>=5.9
+# Windows-only (volume control)
+pycaw>=20230407; sys_platform == "win32"
+comtypes>=1.2; sys_platform == "win32"
+# Optional local AI / offline speech (uncomment after core install works)
+# faster-whisper>=1.0   # fully offline voice-to-text (set "stt_provider": "whisper")
+# edge-tts>=7.0         # nicer cloud voices (optional)

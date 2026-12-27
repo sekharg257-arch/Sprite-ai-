@@ -1,0 +1,109 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sprite-assistant"
+version = "0.1.0"
+description = "Unified local-first modular personal AI assistant (OpenJarvis spine + OpenUltron HITL + DeskDive + obscura + 3-tier memory + progressive skills)"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.9",
+    "tomli-w>=1.0",
+    "pyyaml>=6.0.2",
+    "httpx>=0.27",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "websockets>=13.0",
+    "sse-starlette>=2.1",
+    "mcp>=1.2",
+    "typer>=0.12",
+    "aiosqlite>=0.20",
+    "ollama>=0.4",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.10",
+]
+
+[project.optional-dependencies]
+memory-ext = ["mem0ai>=0.1", "chromadb>=0.5"]
+qdrant = ["qdrant-client>=1.12"]
+browser = ["browser-use>=1.0", "playwright>=1.49"]
+voice = ["faster-whisper>=1.1", "openwakeword>=0.6", "scipy>=1.14", "sounddevice>=0.5"]
+channels = ["python-telegram-bot>=21.7", "discord.py>=2.4"]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=6.0", "ruff>=0.8", "mypy>=1.13", "types-PyYAML>=6.0"]
+
+[project.scripts]
+sprite = "sprite_gateways.cli:app"
+
+[tool.setuptools]
+packages = [
+    "sprite_core",
+    "sprite_models",
+    "sprite_voice",
+    "sprite_vision",
+    "sprite_memory",
+    "sprite_desktop",
+    "sprite_browser",
+    "sprite_exec",
+    "sprite_gateways",
+    "sprite_skills",
+]
+
+[tool.setuptools.package-dir]
+sprite_core = "01_core/sprite_core"
+sprite_models = "02_models/sprite_models"
+sprite_voice = "03_voice_and_audio/sprite_voice"
+sprite_vision = "04_vision_and_gesture/sprite_vision"
+sprite_memory = "05_memory_and_context/sprite_memory"
+sprite_desktop = "06_computer_use/sprite_desktop"
+sprite_browser = "07_browser_engine/sprite_browser"
+sprite_exec = "08_sandbox_and_exec/sprite_exec"
+sprite_gateways = "09_channels_and_gateways/sprite_gateways"
+sprite_skills = "11_skills_registry/sprite_skills"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["14_evals_and_tests"]
+addopts = "--cov=sprite_core --cov=sprite_models --cov=sprite_memory --cov=sprite_skills --cov=sprite_desktop --cov=sprite_browser --cov=sprite_exec --cov=sprite_voice --cov=sprite_vision --cov=sprite_gateways --cov-report=term-missing --cov-fail-under=80"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = [
+    "13_vendor_reference",
+    "12_legacy_projects",
+    "OpenUltron",
+    "syam_skydive",
+    "sprite-v2",
+    "SPRITE_SpiderMan_AI",
+    "SPRITE_SpiderMan_AI_v2_ADVANCED",
+    "10_ui_hud/node_modules",
+    ".venv",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "sprite_core",
+    "sprite_models",
+    "sprite_voice",
+    "sprite_vision",
+    "sprite_memory",
+    "sprite_desktop",
+    "sprite_browser",
+    "sprite_exec",
+    "sprite_gateways",
+    "sprite_skills",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+exclude = ["13_vendor_reference", "12_legacy_projects", "OpenUltron", "syam_skydive", "sprite-v2", "SPRITE_SpiderMan_AI", "SPRITE_SpiderMan_AI_v2_ADVANCED"]

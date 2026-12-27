@@ -1,0 +1,19 @@
+profile: tier_1_hybrid
+hardware:
+  gpu: "NVIDIA GeForce RTX 3050 6GB Laptop GPU"
+  vram_mb: 6144
+  ram_gb: 16
+primary_llm:
+  provider: ollama
+  model: "qwen3.5:2b"
+  context_window: 4096
+  unload_before_voice_gpu: true
+heavy_reasoning_fallback:
+  provider: openrouter
+  model: "nvidia/nemotron-3-nano-30b-a3b"
+  api_key_env: OPENROUTER_API_KEY
+embedder:
+  provider: ollama
+  model: "nomic-embed-text"
+voice_mode: "whisper_cpu_int8"
+browser_backend: "obscura"

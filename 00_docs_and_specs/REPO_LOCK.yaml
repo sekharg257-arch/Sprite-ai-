@@ -1,0 +1,124 @@
+version: 1
+excluded:
+  - input: "https://github.com/react/react.gitspider"
+    reason: "Malformed URL; React 19 installed via npm inside 10_ui_hud."
+  - input: "https://github.com/skydive-project/skydive.git"
+    reason: "Archived Go/Gremlin network analyzer; unrelated to OpenAI Skydive."
+  - input: "https://github.com/opencv/opencv.git"
+    reason: "Consumed via opencv-python-headless wheel (Apache-2.0 >= 4.5.0)."
+repos:
+  - name: OpenJarvis
+    url: https://github.com/open-jarvis/OpenJarvis.git
+    license: "Apache-2.0"
+    role: core_spine
+    commit_sha: "dfb05ada8108f03825737678cd9640b4a8fdbe85"
+  - name: OpenUltron
+    url: https://github.com/codeWithNitish01/OpenUltron.git
+    license: "Apache-2.0"
+    role: hitl_pilot_voiceid_android
+    commit_sha: "fb9425058174969ee2fa1b116679868f47ce27fc"
+  - name: Ultron
+    url: https://github.com/AbuZar-Ansarii/Ultron.git
+    license: "MIT"
+    role: orb_states_and_dsp_filter_no_hotload
+    commit_sha: "1f16aa19e15e160fd434132c965aded489029a9d"
+  - name: Friday
+    url: https://github.com/alimaandev/Friday.git
+    license: "MIT"
+    role: ui_zen_orb_rag_kg
+    commit_sha: "461f66f0fb0e0ec89a88bb72f81b7d213eb06352"
+  - name: open-interpreter-rs
+    url: https://github.com/OpenInterpreter/open-interpreter.git
+    license: "Apache-2.0"
+    role: sandbox_exec_wsl2_docker
+    commit_sha: "60fe0c1209337e5b38000907ee2ea8139923c303"
+  - name: mem0
+    url: https://github.com/mem0ai/mem0.git
+    license: "Apache-2.0"
+    role: three_tier_memory
+    commit_sha: "01e71093f862b7a76d83384433f7be3a955da06e"
+  - name: agentmemory
+    url: https://github.com/rohitg00/agentmemory.git
+    license: "Apache-2.0 (iii runtime: Elastic-2.0)"
+    role: optional_mcp_sidecar
+    commit_sha: "52be2bfd0a9c0d55f4d0941df84b070c90f575fc"
+  - name: OpenViking
+    url: https://github.com/volcengine/OpenViking.git
+    license: "AGPLv3 core (SDKs Apache-2.0)"
+    role: disabled_by_default_isolated_sidecar
+    commit_sha: "cfd88760bfde7248e5dfa793d04def8ad1d5d79e"
+  - name: browser-use
+    url: https://github.com/browser-use/browser-use.git
+    license: "MIT"
+    role: browser_agent
+    commit_sha: "9eee74e3a830a59669f2e5a0cb1212a02389196d"
+  - name: obscura
+    url: https://github.com/h4ckf0r0day/obscura.git
+    license: "Apache-2.0"
+    role: cdp_browser_backend
+    commit_sha: "508d54ebe01904df040f5952761a2c1b672dff4a"
+  - name: DeskDive
+    url: https://github.com/lymvista/DeskDive.git
+    license: "MIT OR Apache-2.0"
+    role: primary_desktop_mcp
+    commit_sha: "730f43cd5e61c841296c78abc671389b3e62bf69"
+  - name: freefall
+    url: https://github.com/walidboulanouar/freefall.git
+    license: "MIT"
+    role: voice_click_loop_pattern
+    commit_sha: "a85dec96ac00fbbd59b36a1f308a3b57c9a1c16a"
+  - name: NOCA
+    url: https://github.com/NVIDIA/NOCA.git
+    license: "Apache-2.0"
+    role: optional_openshell_vm_sandbox
+    commit_sha: "0807956d52a0da2664259973ceb5d1e9122dd00f"
+  - name: personaplex
+    url: https://github.com/NVIDIA/personaplex.git
+    license: "MIT code / NVIDIA Open Model / CC-BY-4.0 Moshi"
+    role: optional_wsl2_voice_sidecar
+    commit_sha: "5eaf65760b25b076478166b62a7b84c44bb81124"
+  - name: hermes-agent
+    url: https://github.com/NousResearch/hermes-agent.git
+    license: "MIT"
+    role: gateway_and_plugin_contract
+    commit_sha: "b0e6904a8d70ba3f4d2bb716ea09ab720d3ceade"
+  - name: scientific-agent-skills
+    url: https://github.com/K-Dense-AI/scientific-agent-skills.git
+    license: "MIT"
+    role: lazy_skill_pack
+    commit_sha: "e4e38c16181e688f379e7fbe287a9fae882b447d"
+  - name: Anthropic-Cybersecurity-Skills
+    url: https://github.com/mukul975/Anthropic-Cybersecurity-Skills.git
+    license: "Apache-2.0"
+    role: lazy_skill_pack
+    commit_sha: "87435c9b130524649ac81fbc06a886d074600ba5"
+  - name: diagram-design
+    url: https://github.com/cathrynlavery/diagram-design.git
+    license: "MIT"
+    role: lazy_skill_pack
+    commit_sha: "aadb0331b392a43329d6bae45f5976e22a519a24"
+  - name: ui-ux-pro-max-skill
+    url: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git
+    license: "MIT"
+    role: lazy_skill_pack_and_tokens
+    commit_sha: "90e9891cddb678badb49465bb1ebf26bdb868f07"
+  - name: superpowers
+    url: https://github.com/obra/superpowers.git
+    license: "MIT"
+    role: lazy_skill_pack_dev
+    commit_sha: "522986dabe61efd8bee711a6ffe30df679cf6195"
+  - name: awesome-harness-engineering
+    url: https://github.com/ai-boost/awesome-harness-engineering.git
+    license: "CC0-1.0"
+    role: reference_only
+    commit_sha: "730b85294d9c59888287ea4e64123b03d40a080f"
+  - name: awesome-llm-apps
+    url: https://github.com/Shubhamsaboo/awesome-llm-apps.git
+    license: "Apache-2.0"
+    role: reference_only
+    commit_sha: "4e7cb56c5d241f000c744a4cbb7246666c8b5f09"
+  - name: twring
+    url: https://github.com/saasagelabs/twring.git
+    license: "AGPL-3.0 (gateway/relay/selfhost/supabase) | Apache-2.0 (connector/mobile/packages/skills/docs)"
+    role: isolated_reference_plus_sprite_ring_clean_room
+    commit_sha: "95d8db7b9c5d9f0554c88777f215bd37804bd83a"

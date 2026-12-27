@@ -1,0 +1,58 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sprite-core",
+    "crates/sprite-security",
+    "crates/sprite-memory",
+    "crates/sprite-models",
+    "crates/sprite-tools",
+    "crates/sprite-ring",
+    "crates/sprite-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+sprite-core = { path = "crates/sprite-core" }
+sprite-security = { path = "crates/sprite-security" }
+sprite-memory = { path = "crates/sprite-memory" }
+sprite-models = { path = "crates/sprite-models" }
+sprite-tools = { path = "crates/sprite-tools" }
+sprite-ring = { path = "crates/sprite-ring" }
+
+anyhow = "1"
+axum = { version = "0.7", features = ["ws"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+hex = "0.4"
+once_cell = "1"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sysinfo = "0.32"
+thiserror = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs", "io-util", "io-std", "process"] }
+toml = "0.8"
+tower-http = { version = "0.5", features = ["fs", "cors"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory"] }
+zeroize = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = "s"
+strip = "symbols"
+panic = "unwind"

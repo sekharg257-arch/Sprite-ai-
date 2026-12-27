@@ -1,0 +1,17 @@
+# Optional NOCA / OpenShell WSL2 isolation override (disabled by default).
+# Activate only when Docker Desktop + WSL2 backend are installed and explicitly requested.
+services:
+  noca-openshell:
+    image: ghcr.io/nvidia/noca-openshell:latest
+    profiles: ["noca-openshell"]
+    network_mode: "none"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - SPRITE_SANDBOX_MODE=read-only
+    restart: "no"

@@ -1,0 +1,6 @@
+🕷️ SPRITE THEME — SPIDER PROTOCOL 🕷️
+Colors : Suit Red #D90429  •  Hero Blue #1D4ED8  •  Deep Navy #0B1226
+HUD    : Red web-rings + spokes behind the SPRITE title
+Voice  : "With great power comes great responsibility, boss."
+Wake   : "Hey Sprite"  /  "Sprite"  /  "Spider"
+Name   : SPRITE = Smart Personal Robotic Intelligence Task Executor

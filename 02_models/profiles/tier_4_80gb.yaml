@@ -1,0 +1,7 @@
+profile: tier_4_80gb
+primary_llm:
+  provider: vllm
+  model: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16"
+  context_window: 131072
+  unload_before_voice_gpu: false
+voice_mode: "personaplex_wsl_fp16"
