@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import logging
 import operator
 import re
 import uuid
@@ -128,6 +129,7 @@ class SpriteBrain:
         repo_updater: Any | None = None,
         engines: Any | None = None,
         self_dev: Any | None = None,
+        self_heal: Any | None = None,
         repo_mode: str = "all",
         max_active_skills: int = 8,
         num_ctx: int = 2048,
@@ -143,6 +145,7 @@ class SpriteBrain:
         self.repo_updater = repo_updater
         self.engines = engines
         self.self_dev = self_dev
+        self.self_heal = self_heal
         self.repo_mode = repo_mode if repo_mode in ALLOWED_REPO_MODES else "all"
         self.max_active_skills = max(1, min(64, int(max_active_skills)))
         self.num_ctx = num_ctx if num_ctx in ALLOWED_NUM_CTX else 2048
@@ -486,6 +489,41 @@ class SpriteBrain:
             who = self._pending_slot["to"]
             self._pending_slot = None
             return await self._stage_whatsapp_send(who, text)
+
+        # Self-Heal status / vision diagnostics / autonomous toggle fast-paths
+        if self.self_heal is not None:
+            if any(p in low for p in ("self heal status", "self-heal status", "healing status")):
+                st = self.self_heal.status()
+                return {
+                    "reply": (
+                        f"Self-heal active. Runtime auto-heal is {'ON' if st['auto_runtime_heal'] else 'OFF'}, "
+                        f"auto-apply patches is {'ON' if st['auto_apply_code_patches'] else 'OFF'}, "
+                        f"vision diagnostics is {'ON' if st['vision_diagnostics'] else 'OFF'} "
+                        f"({'key ready' if st['vision_ready'] else 'no Gemini key'}). "
+                        f"{st['incidents_logged']} incidents logged."
+                    ),
+                    "tool": "self_heal_status",
+                }
+            if any(p in low for p in ("enable auto patch self heal", "turn on auto patch self heal", "turn on auto self heal")):
+                self.self_heal.configure(auto_apply_code_patches=True)
+                return {
+                    "reply": "Autonomous verified code-patch self-healing is now ON. Patches still require backup, lint/type/compile pass, and auto-rollback on failure.",
+                    "tool": "self_heal_configure",
+                }
+            if any(p in low for p in ("disable auto patch self heal", "turn off auto patch self heal", "turn off auto self heal")):
+                self.self_heal.configure(auto_apply_code_patches=False)
+                return {
+                    "reply": "Autonomous code-patch auto-apply is now OFF. Runtime self-healing stays ON and patches will stage for approval.",
+                    "tool": "self_heal_configure",
+                }
+            if any(p in low for p in ("vision diagnose screen", "check screen for errors", "heal yourself")):
+                vis = await self.self_heal.diagnose_with_vision()
+                rec = await self.self_heal.recover_runtime("ollama health check", context="voice")
+                desc = str(vis.get("description", "")) if vis.get("ok") else str(vis.get("skipped") or vis.get("error") or "vision unavailable")
+                return {
+                    "reply": f"Runtime check complete ({', '.join(rec.get('actions', [])) or 'healthy'}). Vision: {desc[:260]}",
+                    "tool": "self_heal_vision_check",
+                }
 
         # Real GitHub URL auto-ingest fast-path (prevents LLM hallucinating "I fetched them")
         gh_urls = list(dict.fromkeys(_GITHUB_URL_IN_TEXT_RE.findall(raw_text)))
@@ -1262,8 +1300,43 @@ class SpriteBrain:
             }
         except Exception as exc:
             err = redact_secrets(str(exc))
+            if self.self_heal is not None:
+                rec = await self.self_heal.recover_runtime(exc, context="brain")
+                if rec.get("retry_recommended"):
+                    for cand_adapter, cand_name in chain:
+                        gen_kwargs = {"model": ollama_model, "num_ctx": self.num_ctx} if cand_name == "ollama" else {}
+                        try:
+                            raw_reply = await cand_adapter.generate(messages, **gen_kwargs)
+                            reply = self._clean_for_voice(redact_secrets(self._extract_memories(str(raw_reply))))
+                            self.memory.l1.add("assistant", reply)
+                            await self.router._transition(OrbState.SPEAKING, "chat_reply", {"reply": reply[:240], "model": cand_name, "self_healed": True}, ActivityTag.COGNITION)
+                            await self.router._transition(OrbState.IDLE, "turn_completed", {"self_healed": True})
+                            return {
+                                "ok": True,
+                                "reply": reply,
+                                "tool": "self_healed_retry",
+                                "self_healed": True,
+                                "heal_actions": rec.get("actions", []),
+                                "model": f"{cand_name}:{ollama_model}" if cand_name == "ollama" else f"cloud:{cand_name}",
+                                "mode": self.routing_mode,
+                                "orb_state": OrbState.IDLE.value,
+                            }
+                        except Exception as retry_exc:
+                            logging.getLogger(__name__).debug("self_heal retry candidate %s failed: %s", cand_name, retry_exc)
+                            continue
+                patch_adapter, _pa_name = chain[0]
+                patch_kwargs = {"model": ollama_model, "num_ctx": max(self.num_ctx, 4096)} if _pa_name == "ollama" else {}
+                asyncio.create_task(
+                    self.self_heal.diagnose_and_stage_fix(
+                        exc,
+                        adapter=patch_adapter,
+                        model_kwargs=patch_kwargs,
+                        context="brain",
+                        use_vision=True,
+                    )
+                )
             hint = (
-                "Local Ollama is unreachable on 127.0.0.1:11434. Start Ollama ('ollama serve') and retry."
+                "Local Ollama is unreachable on 127.0.0.1:11434. Self-heal tried restarting it on GPU 0; retry in a moment."
                 if "connect" in err.lower()
                 else f"Brain error: {err}"
             )

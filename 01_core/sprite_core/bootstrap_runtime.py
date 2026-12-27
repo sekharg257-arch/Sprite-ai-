@@ -14,6 +14,7 @@ from sprite_core.models import RiskTier
 from sprite_core.repo_updater import RepoUpdater
 from sprite_core.router import SpriteRouter
 from sprite_core.self_dev import SelfDevAgent
+from sprite_core.self_heal import SelfHealEngine
 from sprite_core.system_tools import (
     USER_FOLDERS,
     get_system_telemetry,
@@ -57,6 +58,7 @@ class SpriteRuntime:
     gestures: OpenCVGestureEngine
     twring: SpriteRing
     self_dev: SelfDevAgent
+    self_heal: SelfHealEngine
     data_dir: Path
     skills_dir: Path
     hud_dist_dir: Path
@@ -99,6 +101,7 @@ def _register_core_tools(
     vision_dir: Path | None = None,
     gestures: OpenCVGestureEngine | None = None,
     twring: SpriteRing | None = None,
+    self_heal: SelfHealEngine | None = None,
 ) -> None:
     async def _telemetry(args: dict[str, Any]) -> str:
         return json.dumps(get_system_telemetry(probe_network=bool(args.get("probe_network", True))))
@@ -328,6 +331,30 @@ def _register_core_tools(
         router.mcp.register_tool(MCPToolSpec("local", "twring_log_request", "Save a spoken task into data/twring_requests.md (secrets redacted)", {}, RiskTier.SCOPED_WRITE, handler=_tw_log_req))
         router.mcp.register_tool(MCPToolSpec("local", "twring_list_requests", "List open call requests from data/twring_requests.md", {}, RiskTier.READ_ONLY, handler=_tw_list_req))
 
+    if self_heal is not None:
+        async def _sh_status(args: dict[str, Any]) -> dict[str, Any]:
+            return self_heal.status()
+
+        async def _sh_config(args: dict[str, Any]) -> dict[str, Any]:
+            return self_heal.configure(
+                auto_runtime_heal=args.get("auto_runtime_heal"),
+                auto_apply_code_patches=args.get("auto_apply_code_patches"),
+                vision_diagnostics=args.get("vision_diagnostics"),
+                max_attempts_per_hour=args.get("max_attempts_per_hour"),
+            )
+
+        async def _sh_vision(args: dict[str, Any]) -> dict[str, Any]:
+            return await self_heal.diagnose_with_vision(str(args.get("question", "")))
+
+        async def _sh_run(args: dict[str, Any]) -> dict[str, Any]:
+            err_text = str(args.get("error", "")).strip() or "runtime health check"
+            return await self_heal.recover_runtime(err_text, context="mcp")
+
+        router.mcp.register_tool(MCPToolSpec("local", "self_heal_status", "Read Self-Heal circuit breaker, mode flags, and recent healed incidents", {}, RiskTier.READ_ONLY, handler=_sh_status))
+        router.mcp.register_tool(MCPToolSpec("local", "self_heal_configure", "Toggle runtime auto-heal, auto-apply verified patches, or vision diagnostics", {}, RiskTier.SCOPED_WRITE, handler=_sh_config))
+        router.mcp.register_tool(MCPToolSpec("local", "self_heal_vision_check", "Inspect screen via Vision for error dialogs, red toasts, or stack traces", {}, RiskTier.SCOPED_WRITE, handler=_sh_vision))
+        router.mcp.register_tool(MCPToolSpec("local", "self_heal_run", "Run bounded Tier-A runtime recovery (Ollama GPU-0, DB/FTS index, camera lock)", {}, RiskTier.SCOPED_WRITE, handler=_sh_run))
+
 
 def bootstrap_runtime(
     settings: SpriteSettings | None = None,
@@ -384,8 +411,19 @@ def bootstrap_runtime(
     self_dev = SelfDevAgent(project_root=root, backup_root=engines_dir / "self_dev_backups")
     gestures = OpenCVGestureEngine()
     twring = SpriteRing(engines_dir, token_provider=lambda: vault.get_secret("TWRING_TOKEN"))
+    self_heal = SelfHealEngine(
+        project_root=root,
+        data_dir=engines_dir,
+        self_dev=self_dev,
+        engines=engines,
+        skill_loader=skill_loader,
+        vault=vault,
+        gestures=gestures,
+        memory=memory,
+        skills_dir=skills_dir,
+    )
     _sync_live_repo_fact(memory, repo_updater, skill_loader)
-    _register_core_tools(router, memory, data_dir / "notes", engines=engines, self_dev=self_dev, vault=vault, vision_dir=engines_dir / "vision", gestures=gestures, twring=twring)
+    _register_core_tools(router, memory, data_dir / "notes", engines=engines, self_dev=self_dev, vault=vault, vision_dir=engines_dir / "vision", gestures=gestures, twring=twring, self_heal=self_heal)
     brain = SpriteBrain(
         router,
         memory,
@@ -395,6 +433,7 @@ def bootstrap_runtime(
         repo_updater=repo_updater,
         engines=engines,
         self_dev=self_dev,
+        self_heal=self_heal,
         repo_mode="all",
         max_active_skills=8,
         num_ctx=2048,
@@ -412,6 +451,7 @@ def bootstrap_runtime(
         gestures=gestures,
         twring=twring,
         self_dev=self_dev,
+        self_heal=self_heal,
         data_dir=data_dir,
         skills_dir=skills_dir,
         hud_dist_dir=hud_dist_dir,

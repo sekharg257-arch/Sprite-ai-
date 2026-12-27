@@ -239,7 +239,7 @@ async def test_brain_fast_paths_hitl_and_llm_memory(tmp_path: Path) -> None:
     with patch("sprite_core.bootstrap_runtime.search_whatsapp_contact", return_value={"ok": True, "searched": "Manjunath"}) as ws_mock:
         ws_res = await rt.brain.respond("search for Manjunath in WhatsApp")
         assert ws_res["tool"] == "whatsapp_search"
-        ws_mock.assert_called_once_with("Manjunath", dry_run=False)
+        ws_mock.assert_called_once_with("Manjunath", select_index=1, dry_run=False)
 
     await rt.router.kill("test")
     assert (await rt.brain.respond("hello"))["ok"] is False

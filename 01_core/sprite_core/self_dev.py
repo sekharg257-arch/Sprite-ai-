@@ -22,6 +22,7 @@ _PROTECTED_REL = frozenset(
         "01_core/sprite_core/policy.py",
         "01_core/sprite_core/vault.py",
         "01_core/sprite_core/self_dev.py",
+        "01_core/sprite_core/self_heal.py",
         "08_sandbox_and_exec/skill_forge/pipeline.py",
         "pyproject.toml",
     }

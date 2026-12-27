@@ -6,7 +6,7 @@ import secrets
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
@@ -99,6 +99,18 @@ class SelfDevSearchRequest(BaseModel):
     query: str
 
 
+class SelfHealConfigRequest(BaseModel):
+    auto_runtime_heal: bool | None = None
+    auto_apply_code_patches: bool | None = None
+    vision_diagnostics: bool | None = None
+    max_attempts_per_hour: int | None = None
+
+
+class SelfHealDiagnoseRequest(BaseModel):
+    question: str = ""
+    use_vision: bool = True
+
+
 class TtsRequest(BaseModel):
     text: str
     lang: str = "en-IN"
@@ -145,6 +157,18 @@ def create_app(
         provided = authorization.split(" ", 1)[1].strip()
         if not hmac.compare_digest(provided, auth_token):
             raise HTTPException(status_code=403, detail="Invalid session token")
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        incident = rt.self_heal.record_incident(exc, context=f"http:{request.url.path}") if rt is not None else None
+        return JSONResponse(
+            status_code=500,
+            content={
+                "ok": False,
+                "error": redact_secrets(str(exc)[:220]),
+                "self_heal_sig": incident.get("sig") if incident else None,
+            },
+        )
 
     @app.get("/api/v1/session")
     async def loopback_session(request: Request) -> dict[str, Any]:
@@ -367,6 +391,38 @@ def create_app(
             return rt.self_dev.rollback_edit(req.draft_id)
         except Exception as exc:
             return {"ok": False, "error": f"rollback_failed:{redact_secrets(str(exc)[:260])}"}
+
+    @app.get("/api/v1/self-heal/status")
+    async def self_heal_status() -> dict[str, Any]:
+        if rt is None:
+            return {"ok": False, "error": "runtime_unavailable"}
+        return rt.self_heal.status()
+
+    @app.get("/api/v1/self-heal/history")
+    async def self_heal_history(limit: int = 20) -> dict[str, Any]:
+        if rt is None:
+            return {"ok": False, "history": []}
+        return {"ok": True, "history": rt.self_heal.history(limit=limit)}
+
+    @app.post("/api/v1/self-heal/config", dependencies=[Depends(require_auth)])
+    async def self_heal_config(req: SelfHealConfigRequest) -> dict[str, Any]:
+        if rt is None:
+            raise HTTPException(status_code=503, detail="Self-Heal engine unavailable")
+        return rt.self_heal.configure(
+            auto_runtime_heal=req.auto_runtime_heal,
+            auto_apply_code_patches=req.auto_apply_code_patches,
+            vision_diagnostics=req.vision_diagnostics,
+            max_attempts_per_hour=req.max_attempts_per_hour,
+        )
+
+    @app.post("/api/v1/self-heal/diagnose", dependencies=[Depends(require_auth)])
+    async def self_heal_diagnose(req: SelfHealDiagnoseRequest) -> dict[str, Any]:
+        if rt is None:
+            raise HTTPException(status_code=503, detail="Self-Heal engine unavailable")
+        rec = await rt.self_heal.recover_runtime(req.question or "ollama health check", context="api_diagnose")
+        vis = await rt.self_heal.diagnose_with_vision(req.question) if req.use_vision else {"ok": False, "skipped": "disabled"}
+        refs = rt.self_heal.search_healing_references("Diagnostic", req.question or "error handling")
+        return {"ok": True, "runtime": rec, "vision": vis, "references": refs}
 
     @app.get("/api/v1/keys")
     async def list_keys() -> dict[str, Any]:
