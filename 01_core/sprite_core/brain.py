@@ -4,13 +4,28 @@ import ast
 import asyncio
 import json
 import logging
-import operator
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from sprite_core.brain_helpers import (
+    HEAVY_QUERY_RE as _HEAVY_QUERY_RE,
+)
+from sprite_core.brain_helpers import (
+    clean_for_voice as _helper_clean_for_voice,
+)
+from sprite_core.brain_helpers import (
+    extract_memory_tags as _helper_extract_memory_tags,
+)
+from sprite_core.brain_helpers import (
+    pick_strongest_adapter,
+    safe_calculate,
+)
+from sprite_core.brain_helpers import (
+    strip_wake as _helper_strip_wake,
+)
 from sprite_core.media_studio import create_video_pack
 from sprite_core.models import ActivityTag, ApprovalToken, OrbState, ToolProposal
 from sprite_core.policy import redact_secrets
@@ -26,54 +41,8 @@ from sprite_core.voice_tts import VOICE_PRESETS, resolve_voice_preset
 from sprite_memory.store import ThreeTierMemory
 from sprite_skills.loader import ProgressiveSkillLoader
 
-_SAVE_MEM_RE = re.compile(r"\[SAVE_MEMORY:\s*([^=\]]+?)=(.+?)\]", re.IGNORECASE)
 _GITHUB_URL_IN_TEXT_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?", re.IGNORECASE)
-_HEAVY_QUERY_RE = re.compile(
-    r"\b(?:code|script|debug|architect|design|refactor|compare|analyze|plan|review|explain|write|build|program|self[- ]?dev|research|summarize|email|translate|essay|algorithm|security|audit|sql|api|docker|rust|python|react|typescript)\b",
-    re.IGNORECASE,
-)
 _CLOUD_PRIORITY = ("gemini", "nvidia_nim", "openai", "openrouter")
-_WAKE_PREFIX_RE = re.compile(r"^\s*(?:uh+|um+|ah+|er+|hmm+|well|so|like)[,:\s]+", re.IGNORECASE)
-_WAKE_NAME_RE = re.compile(r"^\s*(?:hey|hi|ok|okay)?\s*(?:sprite|spidey|jarvis|spide)[,:\s]+", re.IGNORECASE)
-_POLITE_PREFIX_RE = re.compile(r"^\s*(?:can you|could you|please|would you|hey|uh+|um+|ah+)[,:\s]+", re.IGNORECASE)
-_EMOJI_RE = re.compile(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]+")
-_CALC_BIN_OPS = {
-    ast.Add: operator.add,
-    ast.Sub: operator.sub,
-    ast.Mult: operator.mul,
-    ast.Div: operator.truediv,
-    ast.FloorDiv: operator.floordiv,
-    ast.Mod: operator.mod,
-    ast.Pow: operator.pow,
-}
-
-
-def safe_calculate(expr: str) -> float | None:
-    """Safe AST arithmetic evaluator (zero eval())."""
-    cleaned = expr.strip().replace("×", "*").replace("÷", "/").replace("^", "**")
-    try:
-        node = ast.parse(cleaned, mode="eval").body
-    except SyntaxError:
-        return None
-
-    def _eval(n: ast.AST) -> float:
-        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
-            return float(n.value)
-        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):
-            val = _eval(n.operand)
-            return val if isinstance(n.op, ast.UAdd) else -val
-        if isinstance(n, ast.BinOp) and type(n.op) in _CALC_BIN_OPS:
-            if isinstance(n.op, ast.Pow):
-                exp = _eval(n.right)
-                if abs(exp) > 100:
-                    raise ValueError("exponent_too_large")
-            return float(_CALC_BIN_OPS[type(n.op)](_eval(n.left), _eval(n.right)))
-        raise ValueError("unsupported_expression")
-
-    try:
-        return round(_eval(node), 6)
-    except Exception:
-        return None
 _READONLY_MAP = {
     "whoami": "whoami",
     "hostname": "hostname",
@@ -350,21 +319,11 @@ class SpriteBrain:
         return "\n\n".join(sections), [str(s["name"]) for s in chosen], catalog_count, total_skills
 
     def _strip_wake(self, text: str) -> str:
-        cleaned = text.strip()
-        for _ in range(4):
-            prev = cleaned
-            cleaned = _WAKE_PREFIX_RE.sub("", cleaned).strip()
-            cleaned = _WAKE_NAME_RE.sub("", cleaned).strip()
-            cleaned = _POLITE_PREFIX_RE.sub("", cleaned).strip()
-            if cleaned == prev:
-                break
-        return cleaned or text.strip()
+        return _helper_strip_wake(text)
 
     @staticmethod
     def _clean_for_voice(text: str) -> str:
-        no_emoji = _EMOJI_RE.sub("", text)
-        no_md = no_emoji.replace("**", "").replace("*", "").replace("`", "")
-        return re.sub(r"\s{2,}", " ", no_md).strip()
+        return _helper_clean_for_voice(text)
 
     def _configured_cloud_adapters(self) -> list[tuple[Any, str]]:
         out: list[tuple[Any, str]] = []
@@ -440,17 +399,10 @@ class SpriteBrain:
         return {"proposal": prop, "outcome": res}
 
     def _extract_memories(self, reply: str) -> str:
-        def _save(match: re.Match[str]) -> str:
-            lhs = match.group(1).strip()
-            val = match.group(2).strip()
-            if "." in lhs:
-                cat, key = lhs.split(".", 1)
-            else:
-                cat, key = "user", lhs
-            self.memory.remember_fact("owner", cat.strip() or "user", key.strip() or "note", val)
-            return ""
-
-        return _SAVE_MEM_RE.sub(_save, reply).strip()
+        cleaned, records = _helper_extract_memory_tags(reply)
+        for cat, key, val in records:
+            self.memory.remember_fact("owner", cat, key, val)
+        return cleaned
 
     async def _try_fast_path(self, raw_text: str) -> dict[str, Any] | None:
         text = self._strip_wake(raw_text)
@@ -1324,8 +1276,7 @@ class SpriteBrain:
                         except Exception as retry_exc:
                             logging.getLogger(__name__).debug("self_heal retry candidate %s failed: %s", cand_name, retry_exc)
                             continue
-                patch_adapter, _pa_name = chain[0]
-                patch_kwargs = {"model": ollama_model, "num_ctx": max(self.num_ctx, 4096)} if _pa_name == "ollama" else {}
+                patch_adapter, _pa_name, patch_kwargs = pick_strongest_adapter(chain, local_fallback_model="qwen2.5:7b")
                 asyncio.create_task(
                     self.self_heal.diagnose_and_stage_fix(
                         exc,

@@ -2,6 +2,7 @@
 
 mod mcp;
 mod server;
+mod supervisor;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
@@ -75,6 +76,13 @@ enum Commands {
     Serve {
         #[arg(long)]
         port: Option<u16>,
+    },
+    /// Lightweight supervisor daemon keeping Ollama GPU-0 and Python core alive (+ self-heal reloads).
+    Supervise {
+        #[arg(long, default_value_t = 8000)]
+        port: u16,
+        #[arg(long, default_value_t = 8)]
+        interval: u64,
     },
     /// Run the pure-Rust stdio JSON-RPC 2.0 MCP server.
     Mcp,
@@ -197,6 +205,9 @@ async fn main() -> anyhow::Result<()> {
         Commands::Serve { port } => {
             let p = port.unwrap_or(state.cfg.port);
             server::run_server(state, p).await?;
+        }
+        Commands::Supervise { port, interval } => {
+            supervisor::run_supervisor(state.cfg.workspace_root.clone(), state.cfg.data_dir.clone(), port, interval).await?;
         }
         Commands::Mcp => mcp::run_mcp_stdio(state).await?,
     }

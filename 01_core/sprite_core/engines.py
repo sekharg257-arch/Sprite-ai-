@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import os
 import re
 import shutil
@@ -277,10 +278,11 @@ def _module_available(mod_name: str | None) -> bool:
 class RepoEngineRegistry:
     """Probe-backed registry turning all vendored repos into real ON/OFF controllable tools."""
 
-    def __init__(self, vendor_root: Path, state_path: Path, data_dir: Path) -> None:
+    def __init__(self, vendor_root: Path, state_path: Path, data_dir: Path, *, repo_index: Any | None = None) -> None:
         self.vendor_root = vendor_root
         self.state_path = state_path
         self.data_dir = data_dir
+        self.repo_index = repo_index
         self._states: dict[str, bool] = {}
         self._watch_events: deque[dict[str, str]] = deque(maxlen=60)
         self._observer: Any | None = None
@@ -568,6 +570,13 @@ class RepoEngineRegistry:
         terms = [t for t in re.findall(r"[a-z0-9_]+", query.lower()) if len(t) >= 2]
         if not terms:
             return {"ok": False, "error": "empty_search_query"}
+        if self.repo_index is not None:
+            try:
+                fts = self.repo_index.search(query, repo=repo_dir.name, limit=max_hits)
+                if fts.get("ok") and fts.get("hits"):
+                    return {"ok": True, "repo": repo_dir.name, "query": query, "source": "fts5", "elapsed_ms": fts.get("elapsed_ms", 0.0), "hits": fts["hits"]}
+            except Exception as exc:
+                logging.getLogger(__name__).debug("FTS5 search fallback for %s: %s", repo_dir.name, exc)
         hits: list[dict[str, Any]] = []
         scanned = 0
         for root, dirs, files in os.walk(repo_dir):

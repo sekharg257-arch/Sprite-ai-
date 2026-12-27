@@ -126,6 +126,12 @@ class RepoIngestRequest(BaseModel):
     url: str
 
 
+class RepoFtsSearchRequest(BaseModel):
+    query: str
+    repo: str | None = None
+    limit: int = 10
+
+
 class StudioCreateRequest(BaseModel):
     topic: str
     script: str = ""
@@ -473,6 +479,24 @@ def create_app(
         if rt is None:
             raise HTTPException(status_code=503, detail="Repo updater unavailable")
         return rt.repo_updater.sync_vendor_dir(rt.memory.conn)
+
+    @app.get("/api/v1/repos/fts-stats")
+    async def repos_fts_stats() -> dict[str, Any]:
+        if rt is None:
+            return {"ok": False, "error": "runtime_unavailable"}
+        return rt.repo_index.stats()
+
+    @app.post("/api/v1/repos/fts-search")
+    async def repos_fts_search(req: RepoFtsSearchRequest) -> dict[str, Any]:
+        if rt is None:
+            raise HTTPException(status_code=503, detail="Repo FTS index unavailable")
+        return rt.repo_index.search(req.query, repo=req.repo, limit=req.limit)
+
+    @app.post("/api/v1/repos/fts-rebuild", dependencies=[Depends(require_auth)])
+    async def repos_fts_rebuild() -> dict[str, Any]:
+        if rt is None:
+            raise HTTPException(status_code=503, detail="Repo FTS index unavailable")
+        return rt.repo_index.build()
 
     @app.post("/api/v1/studio/create", dependencies=[Depends(require_auth)])
     async def studio_create(req: StudioCreateRequest) -> dict[str, Any]:

@@ -11,6 +11,7 @@ from sprite_core.engines import RepoEngineRegistry
 from sprite_core.gesture_engine import OpenCVGestureEngine
 from sprite_core.mcp_bus import MCPToolSpec
 from sprite_core.models import RiskTier
+from sprite_core.repo_index import RepoKnowledgeIndex
 from sprite_core.repo_updater import RepoUpdater
 from sprite_core.router import SpriteRouter
 from sprite_core.self_dev import SelfDevAgent
@@ -54,6 +55,7 @@ class SpriteRuntime:
     brain: SpriteBrain
     vault: DpapiVault
     repo_updater: RepoUpdater
+    repo_index: RepoKnowledgeIndex
     engines: RepoEngineRegistry
     gestures: OpenCVGestureEngine
     twring: SpriteRing
@@ -403,10 +405,12 @@ def bootstrap_runtime(
         manifest_path=data_dir / "ingested_repos.json",
     )
     engines_dir = db_path.parent if db_path else data_dir
+    repo_index = RepoKnowledgeIndex(root / "13_vendor_reference", engines_dir / "repo_fts_index.db")
     engines = RepoEngineRegistry(
         vendor_root=root / "13_vendor_reference",
         state_path=engines_dir / "engine_states.json",
         data_dir=engines_dir,
+        repo_index=repo_index,
     )
     self_dev = SelfDevAgent(project_root=root, backup_root=engines_dir / "self_dev_backups")
     gestures = OpenCVGestureEngine()
@@ -421,6 +425,7 @@ def bootstrap_runtime(
         gestures=gestures,
         memory=memory,
         skills_dir=skills_dir,
+        repo_index=repo_index,
     )
     _sync_live_repo_fact(memory, repo_updater, skill_loader)
     _register_core_tools(router, memory, data_dir / "notes", engines=engines, self_dev=self_dev, vault=vault, vision_dir=engines_dir / "vision", gestures=gestures, twring=twring, self_heal=self_heal)
@@ -447,6 +452,7 @@ def bootstrap_runtime(
         brain=brain,
         vault=vault,
         repo_updater=repo_updater,
+        repo_index=repo_index,
         engines=engines,
         gestures=gestures,
         twring=twring,

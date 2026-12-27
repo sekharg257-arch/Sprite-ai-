@@ -115,11 +115,13 @@ class SelfHealEngine:
         gestures: Any | None = None,
         memory: Any | None = None,
         skills_dir: Path | None = None,
+        repo_index: Any | None = None,
     ) -> None:
         self.project_root = project_root.resolve()
         self.data_dir = data_dir
         self.config_path = data_dir / "self_heal_config.json"
         self.log_path = data_dir / "self_heal_log.json"
+        self.reload_flag_path = data_dir / "reload_requested.json"
         self.self_dev = self_dev
         self.engines = engines
         self.skill_loader = skill_loader
@@ -127,6 +129,7 @@ class SelfHealEngine:
         self.gestures = gestures
         self.memory = memory
         self.skills_dir = skills_dir or (self.project_root / "11_skills_registry")
+        self.repo_index = repo_index
 
         self.auto_runtime_heal: bool = True
         self.auto_apply_code_patches: bool = False
@@ -330,13 +333,47 @@ class SelfHealEngine:
         )
         return {"recovered": recovered, "retry_recommended": retry_recommended, "actions": actions}
 
+    def request_supervised_reload(self, reason: str, path: str = "") -> None:
+        """Signal the Rust supervisor (sprite-rs supervise) to restart the Python worker cleanly."""
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        payload = {"reason": redact_secrets(reason)[:200], "path": path, "ts": datetime.now(UTC).isoformat()}
+        self.reload_flag_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    def consume_reload_request(self) -> dict[str, Any] | None:
+        if not self.reload_flag_path.is_file():
+            return None
+        try:
+            data = json.loads(self.reload_flag_path.read_text(encoding="utf-8"))
+            self.reload_flag_path.unlink(missing_ok=True)
+            return dict(data) if isinstance(data, dict) else {"reason": "reload"}
+        except (OSError, json.JSONDecodeError):
+            return None
+
     def search_healing_references(self, exc_type: str, message: str, rel_file: str = "", *, max_repos: int = 8) -> dict[str, Any]:
-        """Ground fixes across all cloned GitHub repos + FTS5 skill index (read-only, zero RAM bloat)."""
+        """Ground fixes across all cloned GitHub repos via FTS5 index first (fallback: disk scan)."""
         query = _extract_search_terms(exc_type, message, rel_file)
         hits: list[dict[str, Any]] = []
         repos_checked: list[str] = []
 
-        if self.engines is not None:
+        if self.repo_index is not None:
+            try:
+                fts = self.repo_index.search(query, limit=10)
+                if fts.get("ok") and fts.get("hits"):
+                    for h in fts["hits"]:
+                        rname = str(h.get("repo", ""))
+                        if rname and rname not in repos_checked:
+                            repos_checked.append(rname)
+                        hits.append(
+                            {
+                                "repo": rname,
+                                "file": str(h.get("file", "")),
+                                "snippet": redact_secrets(str(h.get("snippet", ""))[:220]),
+                            }
+                        )
+            except Exception as exc:
+                _LOG.debug("self_heal FTS5 search failed: %s", exc)
+
+        if not hits and self.engines is not None:
             candidates = list(_HEAL_PRIORITY_REPOS)
             try:
                 all_engines = [str(e.get("repo", "")) for e in self.engines.list_engines() if e.get("enabled")]
@@ -498,6 +535,9 @@ class SelfHealEngine:
                     result["applied"] = bool(apply_res.get("ok"))
                     result["rolled_back"] = bool(apply_res.get("rolled_back"))
                     result["status"] = "healed_verified" if apply_res.get("ok") else "auto_rolled_back"
+                    if apply_res.get("ok") and rel.endswith(".py"):
+                        result["needs_restart"] = True
+                        self.request_supervised_reload(f"Verified self-heal patch {draft['draft_id']}", rel)
                 else:
                     result["status"] = "draft_staged_awaiting_approval"
             else:
