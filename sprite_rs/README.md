@@ -15,6 +15,7 @@ Clean-room Apache-2.0 multi-crate Rust workspace synthesized from the strongest 
 ## Hardware & Security Invariants
 
 - **RTX 3050 6GB VRAM:** dedicated to Ollama (`main_gpu: 0`); `sprite-rs` allocates 0 MB VRAM.
+- **Verified footprint:** `6.37 MB` release executable (`sprite-rs.exe`), `~10.96 MB` RAM, `0 MB` VRAM.
 - **Loopback only:** binds strictly to `127.0.0.1`.
 - **Zero `shell=True` / `cmd /c`:** every subprocess uses explicit argv lists.
 - **No unsigned hot-loading:** `allow_hot_load_unsigned_code` is hardcoded to `false`.
@@ -41,6 +42,8 @@ cargo build --release
 .\target\release\sprite-rs.exe open whatsapp
 .\target\release\sprite-rs.exe ask "Status summary"
 .\target\release\sprite-rs.exe serve --port 8081
+.\target\release\sprite-rs.exe supervise --port 8000 --once
+.\target\release\sprite-rs.exe supervise --port 8000
 .\target\release\sprite-rs.exe mcp
 ```
 

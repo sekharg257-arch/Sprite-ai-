@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ControlDrawer } from "../components/ControlDrawer";
 import { ApprovalModal } from "../hitl/ApprovalModal";
 import { KillSwitchBar } from "../hitl/KillSwitchBar";
 import { OrbCanvas } from "../orb/OrbCanvas";
@@ -228,5 +229,85 @@ describe("Sprite HUD components", () => {
     expect(onApply).toHaveBeenCalledWith("sd-123");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onRollback).toHaveBeenCalledWith("sd-100");
+  });
+
+  it("renders ControlDrawer Self-Heal tab, toggles auto_apply_code_patches, and triggers diagnose", () => {
+    const onSelectTab = vi.fn();
+    const onUpdateSelfHealConfig = vi.fn();
+    const onRunSelfHealDiagnose = vi.fn();
+    render(
+      <ControlDrawer
+        open={true}
+        activeTab="selfheal"
+        onSelectTab={onSelectTab}
+        onClose={vi.fn()}
+        engines={[]}
+        engineSummary={null}
+        engineMsg=""
+        onToggleEngine={vi.fn()}
+        onProbeEngine={vi.fn()}
+        onSearchEngineFiles={vi.fn()}
+        selfDevFiles={[]}
+        selfDevDraft={null}
+        selfDevHistory={[]}
+        selfDevBusy={false}
+        selfDevMsg=""
+        onSelfDevDraft={vi.fn()}
+        onSelfDevApply={vi.fn()}
+        onSelfDevDiscard={vi.fn()}
+        onSelfDevRollback={vi.fn()}
+        skills={[]}
+        facts={[]}
+        repos={[]}
+        repoBusy={false}
+        repoMsg=""
+        repoMode="all"
+        maxActiveSkills={8}
+        numCtx={2048}
+        pinnedRepos={[]}
+        onIngestRepo={vi.fn()}
+        onUpdateAllRepos={vi.fn()}
+        onChangeRepoMode={vi.fn()}
+        onChangeMaxSkills={vi.fn()}
+        onChangeNumCtx={vi.fn()}
+        onTogglePin={vi.fn()}
+        selfHealStatus={{
+          ok: true,
+          auto_runtime_heal: true,
+          auto_apply_code_patches: false,
+          vision_diagnostics: true,
+          vision_ready: true,
+          max_attempts_per_hour: 2,
+          cooldown_s: 45,
+          active_circuit_breakers: 1,
+          incidents_logged: 4,
+          recent: [{ kind: "ollama_restart", status: "ok", reason: "Recovered GPU-0" }],
+        }}
+        selfHealBusy={false}
+        selfHealMsg=""
+        onUpdateSelfHealConfig={onUpdateSelfHealConfig}
+        onRunSelfHealDiagnose={onRunSelfHealDiagnose}
+        apiKeys={[]}
+        theme="spiderman"
+        onThemeChange={vi.fn()}
+        onSaveKey={vi.fn()}
+        onDeleteKey={vi.fn()}
+        audit={[]}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Self-Heal" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/auto_runtime_heal/i)).toBeInTheDocument();
+    expect(screen.getByText(/auto_apply_code_patches/i)).toBeInTheDocument();
+    expect(screen.getByText(/vision_diagnostics/i)).toBeInTheDocument();
+    expect(screen.getByTestId("self-heal-breakers")).toHaveTextContent("1");
+    expect(screen.getByTestId("self-heal-incidents")).toHaveTextContent("4");
+    expect(screen.getByText("Recovered GPU-0")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Toggle Auto-Apply Code Patches" }));
+    expect(onUpdateSelfHealConfig).toHaveBeenCalledWith({ auto_apply_code_patches: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Run Diagnose" }));
+    expect(onRunSelfHealDiagnose).toHaveBeenCalledTimes(1);
   });
 });

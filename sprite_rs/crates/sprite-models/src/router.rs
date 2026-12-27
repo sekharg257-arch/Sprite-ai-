@@ -274,15 +274,7 @@ impl ModelRouter {
             return Err((code, format!("HTTP {code}")));
         }
         let data: Value = resp.json().await.map_err(|e| (code, e.to_string()))?;
-        let content = data
-            .get("choices")
-            .and_then(|c| c.get(0))
-            .and_then(|c| c.get("message"))
-            .and_then(|m| m.get("content"))
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim()
-            .to_string();
+        let content = extract_openai_compat_content(&data);
         Ok(ModelReply {
             provider: provider.to_string(),
             model: model.to_string(),
@@ -333,5 +325,42 @@ impl ModelRouter {
             }
         }
         json!({"ok": false, "error": "no_web_search_key_configured_or_rate_limited"})
+    }
+}
+
+fn extract_openai_compat_content(data: &Value) -> String {
+    data.get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_openai_compat_content_handles_null_missing_and_valid() {
+        let null_content = json!({"choices": [{"message": {"role": "assistant", "content": null}}]});
+        assert_eq!(extract_openai_compat_content(&null_content), "");
+
+        let missing_content = json!({"choices": [{"message": {"role": "assistant"}}]});
+        assert_eq!(extract_openai_compat_content(&missing_content), "");
+
+        let missing_choices = json!({});
+        assert_eq!(extract_openai_compat_content(&missing_choices), "");
+
+        let empty_choices = json!({"choices": []});
+        assert_eq!(extract_openai_compat_content(&empty_choices), "");
+
+        let non_string_content = json!({"choices": [{"message": {"content": 123}}]});
+        assert_eq!(extract_openai_compat_content(&non_string_content), "");
+
+        let valid_content = json!({"choices": [{"message": {"content": "  hello sprite  "}}]});
+        assert_eq!(extract_openai_compat_content(&valid_content), "hello sprite");
     }
 }

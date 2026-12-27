@@ -608,8 +608,9 @@ def create_app(
     async def twring_message(req: dict[str, Any]) -> dict[str, Any]:
         if rt is None:
             raise HTTPException(status_code=503, detail="Runtime unavailable")
-        files = req.get("files") if isinstance(req.get("files"), list) else []
-        return rt.twring.message_owner(str(req.get("text", "")), files=[str(f) for f in files])
+        raw_files = req.get("files")
+        files = [str(f) for f in raw_files] if isinstance(raw_files, list) else []
+        return rt.twring.message_owner(str(req.get("text", "")), files=files)
 
     @app.get("/api/v1/twring/replies")
     async def twring_replies(mark_read: bool = True) -> dict[str, Any]:
@@ -621,8 +622,9 @@ def create_app(
     async def twring_words(req: dict[str, Any]) -> dict[str, Any]:
         if rt is None:
             raise HTTPException(status_code=503, detail="Runtime unavailable")
-        raw = req.get("words") if isinstance(req.get("words"), list) else []
-        return rt.twring.add_words([str(w) for w in raw])
+        raw = req.get("words")
+        words = [str(w) for w in raw] if isinstance(raw, list) else []
+        return rt.twring.add_words(words)
 
     @app.post("/api/v1/twring/dnd", dependencies=[Depends(require_auth)])
     async def twring_dnd(req: dict[str, Any]) -> dict[str, Any]:

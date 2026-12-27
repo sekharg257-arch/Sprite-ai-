@@ -203,10 +203,24 @@ async def test_eval_context_overflow_and_compound_vscode_regression(tmp_path: Pa
     rt = bootstrap_runtime(load_settings(), db_path=tmp_path / "vs.db")
     rt.router.registries.models.register("ollama", _FakeModel("Okay."))
     try:
-        with patch("sprite_core.bootstrap_runtime.open_app", return_value={"ok": True, "launched": "vscode"}) as mock_open:
+        with (
+            patch("sprite_core.bootstrap_runtime.open_app", return_value={"ok": True, "launched": "vscode"}) as mock_open,
+            patch(
+                "sprite_core.project_scaffolder.scaffold_and_open_app",
+                return_value={
+                    "ok": True,
+                    "project_dir": str(tmp_path / "fruitshop"),
+                    "template": "html_shop",
+                    "files": ["index.html"],
+                    "opened_vscode": False,
+                    "error": "",
+                },
+            ) as mock_scaffold,
+        ):
             res = await rt.brain.respond("cna you open vs code build app for fruitshop")
             assert res["tool"] == "open_app"
             assert "vscode" in res["reply"].lower()
             mock_open.assert_called_once()
+            mock_scaffold.assert_called_once()
     finally:
         rt.memory.close()

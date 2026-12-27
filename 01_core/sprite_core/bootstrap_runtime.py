@@ -139,10 +139,10 @@ def _register_core_tools(
         return list_dir_safe(str(args.get("path", "")))
 
     async def _mem_remember(args: dict[str, Any]) -> dict[str, Any]:
-        return memory.remember_fact("owner", str(args.get("category", "note")), str(args.get("key", "entry")), str(args.get("value", "")))
+        return dict(memory.remember_fact("owner", str(args.get("category", "note")), str(args.get("key", "entry")), str(args.get("value", ""))))
 
     async def _mem_recall(args: dict[str, Any]) -> list[dict[str, Any]]:
-        return memory.search_facts(str(args.get("query", "")), user_id="owner", limit=int(args.get("limit", 8)))
+        return [dict(item) for item in memory.search_facts(str(args.get("query", "")), user_id="owner", limit=int(args.get("limit", 8)))]
 
     async def _wa_send(args: dict[str, Any]) -> dict[str, Any]:
         return send_whatsapp_desktop(
@@ -309,15 +309,17 @@ def _register_core_tools(
             return await twring.ring_owner(str(args.get("reason", "")), wait=bool(args.get("wait", False)))
 
         async def _tw_msg(args: dict[str, Any]) -> dict[str, Any]:
-            files = args.get("files") if isinstance(args.get("files"), list) else []
-            return twring.message_owner(str(args.get("text", "")), files=[str(f) for f in files])
+            raw_files = args.get("files")
+            files = [str(f) for f in raw_files] if isinstance(raw_files, list) else []
+            return twring.message_owner(str(args.get("text", "")), files=files)
 
         async def _tw_replies(args: dict[str, Any]) -> dict[str, Any]:
             return await twring.check_replies(mark_read=bool(args.get("mark_read", True)))
 
         async def _tw_words(args: dict[str, Any]) -> dict[str, Any]:
-            raw = args.get("words") if isinstance(args.get("words"), list) else []
-            return twring.add_words([str(w) for w in raw])
+            raw = args.get("words")
+            words = [str(w) for w in raw] if isinstance(raw, list) else []
+            return twring.add_words(words)
 
         async def _tw_log_req(args: dict[str, Any]) -> dict[str, Any]:
             return twring.log_call_request(str(args.get("text", "")))
@@ -389,13 +391,16 @@ def bootstrap_runtime(
 
     vault = DpapiVault(data_dir / "vault")
     for env_key, meta in ALLOWED_API_KEYS.items():
+        def _get_key(k: str = env_key) -> str | None:
+            return vault.get_secret(k)
+
         router.registries.models.register(
             meta["provider"],
             OpenAICompatAdapter(
                 meta["base_url"],
                 meta["default_model"],
                 api_key_env=env_key,
-                key_provider=lambda k=env_key: vault.get_secret(k),  # type: ignore[misc]
+                key_provider=_get_key,
             ),
         )
 

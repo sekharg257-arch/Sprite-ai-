@@ -114,6 +114,30 @@ async fn endpoint_ok(client: &Client, url: &str) -> bool {
     matches!(client.get(url).send().await, Ok(r) if r.status().is_success())
 }
 
+pub async fn run_supervisor_once(
+    workspace_root: PathBuf,
+    data_dir: PathBuf,
+    port: u16,
+) -> anyhow::Result<serde_json::Value> {
+    let client = Client::builder().timeout(Duration::from_secs(3)).build()?;
+    let ollama_url = "http://127.0.0.1:11434/api/tags";
+    let core_url = format!("http://127.0.0.1:{port}/api/v1/health");
+    let flag_path = data_dir.join("reload_requested.json");
+
+    let ollama_ok = endpoint_ok(&client, ollama_url).await;
+    let core_ok = endpoint_ok(&client, &core_url).await;
+    let reload_pending = flag_path.is_file();
+
+    Ok(serde_json::json!({
+        "ok": true,
+        "workspace_root": workspace_root,
+        "port": port,
+        "ollama_ok": ollama_ok,
+        "core_ok": core_ok,
+        "reload_pending": reload_pending,
+    }))
+}
+
 pub async fn run_supervisor(workspace_root: PathBuf, data_dir: PathBuf, port: u16, interval_s: u64) -> anyhow::Result<()> {
     let client = Client::builder().timeout(Duration::from_secs(3)).build()?;
     let ollama_url = "http://127.0.0.1:11434/api/tags";
@@ -188,5 +212,36 @@ mod tests {
         let got = consume_reload_flag(&path).expect("consumed");
         assert_eq!(got.path, "01_core/demo.py");
         assert!(consume_reload_flag(&path).is_none());
+    }
+
+    #[tokio::test]
+    async fn run_supervisor_once_reports_diagnostics_without_consuming_flag() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+        let unused_port = listener.local_addr().expect("local addr").port();
+        drop(listener);
+
+        let temp_dir = std::env::temp_dir().join(format!("sprite_sup_once_{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).expect("mkdir");
+        let flag_path = temp_dir.join("reload_requested.json");
+        let _ = std::fs::remove_file(&flag_path);
+
+        let report_no_flag = run_supervisor_once(temp_dir.clone(), temp_dir.clone(), unused_port)
+            .await
+            .expect("once without flag");
+        assert_eq!(report_no_flag["ok"], serde_json::json!(true));
+        assert_eq!(report_no_flag["port"], serde_json::json!(unused_port));
+        assert_eq!(report_no_flag["workspace_root"], serde_json::json!(temp_dir));
+        assert!(report_no_flag["ollama_ok"].is_boolean());
+        assert_eq!(report_no_flag["core_ok"], serde_json::json!(false));
+        assert_eq!(report_no_flag["reload_pending"], serde_json::json!(false));
+
+        std::fs::write(&flag_path, r#"{"reason":"test","path":"demo.py"}"#).expect("write flag");
+        let report_with_flag = run_supervisor_once(temp_dir.clone(), temp_dir.clone(), unused_port)
+            .await
+            .expect("once with flag");
+        assert_eq!(report_with_flag["reload_pending"], serde_json::json!(true));
+        assert!(flag_path.is_file(), "run_supervisor_once must not consume reload flag");
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

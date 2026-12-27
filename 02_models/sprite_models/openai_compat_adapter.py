@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -8,6 +9,8 @@ import httpx
 
 from sprite_core.policy import redact_secrets
 from sprite_models.port import ModelPort
+
+_LOG = logging.getLogger(__name__)
 
 
 class OpenAICompatAdapter(ModelPort):
@@ -50,12 +53,20 @@ class OpenAICompatAdapter(ModelPort):
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             resp = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
+            if resp.status_code == 429:
+                retry_after = (resp.headers.get("retry-after") or "").strip()[:32]
+                _LOG.warning(
+                    "OpenAI-compatible endpoint returned HTTP 429 (model=%s, retry_after=%s)",
+                    payload["model"],
+                    retry_after or "unspecified",
+                )
             resp.raise_for_status()
             data = resp.json()
             choices = data.get("choices") or []
             if not choices:
                 return ""
-            return str((choices[0].get("message") or {}).get("content", ""))
+            raw_content = (choices[0].get("message") or {}).get("content")
+            return "" if raw_content is None else str(raw_content)
 
     async def stream(self, messages: list[dict[str, str]], **kwargs: Any) -> AsyncIterator[str]:
         yield await self.generate(messages, **kwargs)

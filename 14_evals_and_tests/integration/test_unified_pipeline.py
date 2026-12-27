@@ -21,6 +21,7 @@ class _EchoModel:
 def test_unified_pipeline_spine_memory_skills_engines_and_hitl(tmp_path: Path) -> None:
     rt = bootstrap_runtime(load_settings(), db_path=tmp_path / "int.db")
     rt.router.registries.models.register("ollama", _EchoModel())
+    rt.brain.set_mode("offline")
     tok = secrets.token_urlsafe(12)
     client = TestClient(create_app(rt.settings, runtime=rt, session_token=tok))
     hdr = {"Authorization": f"Bearer {tok}"}

@@ -83,6 +83,9 @@ enum Commands {
         port: u16,
         #[arg(long, default_value_t = 8)]
         interval: u64,
+        /// Run a single non-spawning health check pass and print JSON diagnostics.
+        #[arg(long)]
+        once: bool,
     },
     /// Run the pure-Rust stdio JSON-RPC 2.0 MCP server.
     Mcp,
@@ -206,8 +209,24 @@ async fn main() -> anyhow::Result<()> {
             let p = port.unwrap_or(state.cfg.port);
             server::run_server(state, p).await?;
         }
-        Commands::Supervise { port, interval } => {
-            supervisor::run_supervisor(state.cfg.workspace_root.clone(), state.cfg.data_dir.clone(), port, interval).await?;
+        Commands::Supervise { port, interval, once } => {
+            if once {
+                let report = supervisor::run_supervisor_once(
+                    state.cfg.workspace_root.clone(),
+                    state.cfg.data_dir.clone(),
+                    port,
+                )
+                .await?;
+                print_json(&report)?;
+            } else {
+                supervisor::run_supervisor(
+                    state.cfg.workspace_root.clone(),
+                    state.cfg.data_dir.clone(),
+                    port,
+                    interval,
+                )
+                .await?;
+            }
         }
         Commands::Mcp => mcp::run_mcp_stdio(state).await?,
     }
