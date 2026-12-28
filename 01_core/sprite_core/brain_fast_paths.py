@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import ast
 import json
 import re
@@ -18,6 +20,7 @@ from sprite_core.system_tools import (
     build_google_search_url,
     build_youtube_url,
 )
+from sprite_core import file_open
 from sprite_core.voice_tts import VOICE_PRESETS, resolve_voice_preset
 
 _GITHUB_URL_IN_TEXT_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?", re.IGNORECASE)
@@ -694,11 +697,24 @@ async def _open_any_target(brain: Any, target: str) -> dict[str, Any]:
     return {"reply": f"I couldn't find '{target}' installed locally ({raw_res}). Say 'list apps' to see detected apps.", "tool": "open_app"}
 
 
+async def handle_file_search(low: str) -> dict[str, Any] | None:
+    from sprite_core import laptop_search
+
+    asked = laptop_search.ASK.match(low)
+    if not asked:
+        return None
+    hits = await asyncio.to_thread(laptop_search.search, asked.group(1))
+    reply = "Found:\n" + "\n".join(hits) if hits else "I found no file with that name."
+    return {"reply": reply, "tool": "file_search"}
+
+
 async def dispatch_fast_path(brain: Any, raw_text: str) -> dict[str, Any] | None:
     text = brain._strip_wake(raw_text)
     low = text.lower().rstrip("?.! ").strip()
     async_handlers = (
         lambda: handle_pending_whatsapp(brain, text, low),
+        lambda: file_open.handle(brain, low),
+        lambda: handle_file_search(low),
         lambda: handle_self_heal(brain, low),
         lambda: handle_github_ingest(brain, raw_text),
         lambda: handle_opencv_gestures(brain, low),

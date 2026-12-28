@@ -152,6 +152,9 @@ def create_app(
     auth_token = session_token or secrets.token_urlsafe(24)
 
     app = FastAPI(title="SpriteAssistant Core", version="0.2.0")
+    from sprite_core.local_only import LocalOnly
+
+    app.add_middleware(LocalOnly)
     app.state.settings = cfg
     app.state.router = core
     app.state.runtime = rt

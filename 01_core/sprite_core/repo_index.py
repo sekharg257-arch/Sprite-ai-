@@ -10,8 +10,8 @@ from typing import Any
 from sprite_core.policy import redact_secrets
 
 _SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "target", ".next"})
-_INDEX_EXTS = frozenset({".md", ".rst", ".txt", ".py", ".rs", ".ts", ".tsx", ".yaml", ".yml", ".toml"})
-_MAX_FILES_PER_REPO = 25
+_INDEX_EXTS = frozenset({".md", ".rst", ".txt", ".py", ".rs", ".ts", ".tsx", ".js", ".jsx", ".yaml", ".yml", ".toml"})
+_MAX_FILES_PER_REPO = 200
 _MAX_FILE_BYTES = 4_000_000
 _CHUNK_CHARS = 1200
 _MAX_CHUNKS_PER_FILE = 12
