@@ -21,6 +21,9 @@ from sprite_core.system_tools import (
     build_youtube_url,
 )
 from sprite_core import file_open
+from sprite_core import find_all
+from sprite_core import pc_control
+from sprite_core import spoken
 from sprite_core.voice_tts import VOICE_PRESETS, resolve_voice_preset
 
 _GITHUB_URL_IN_TEXT_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?", re.IGNORECASE)
@@ -711,8 +714,11 @@ async def handle_file_search(low: str) -> dict[str, Any] | None:
 async def dispatch_fast_path(brain: Any, raw_text: str) -> dict[str, Any] | None:
     text = brain._strip_wake(raw_text)
     low = text.lower().rstrip("?.! ").strip()
+    low = spoken.clean(low)
     async_handlers = (
         lambda: handle_pending_whatsapp(brain, text, low),
+        lambda: pc_control.handle(brain, low),
+        lambda: find_all.handle(brain, low),
         lambda: file_open.handle(brain, low),
         lambda: handle_file_search(low),
         lambda: handle_self_heal(brain, low),

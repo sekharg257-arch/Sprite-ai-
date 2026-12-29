@@ -14,6 +14,10 @@ FOLDERS = {"documents", "downloads", "desktop", "pictures", "videos", "music"}
 async def handle(brain, low):
     picked = re.match(r"^open (?:number )?([1-8])$", low)
     files = getattr(brain, "_found_files", [])
+    if low in ("open all", "open all of them") and files:
+        for name in files:
+            os.startfile(name)
+        return {"reply": f"Opening {len(files)} files.", "tool": "file_open"}
     if picked and files:
         number = int(picked.group(1))
         if number > len(files):

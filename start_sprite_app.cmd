@@ -1,6 +1,7 @@
 @echo off
 title SpriteAssistant Desktop
 cd /d C:\SpriteAssistant
+start "Sprite news" /min .venv\Scripts\python.exe morning.py
 
 REM Pin Ollama strictly to RTX 3050 GPU 0 with minimal RAM/VRAM footprint
 set CUDA_VISIBLE_DEVICES=0
@@ -30,3 +31,4 @@ if exist "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" (
 ) else (
     start "" "http://127.0.0.1:8000"
 )
+
