@@ -6,7 +6,7 @@ description: Hermes Agent ☤ The self-improving AI agent from Nous Research her
 
 - Source: `https://github.com/NousResearch/hermes-agent.git`
 - Local path: `13_vendor_reference/hermes-agent`
-- Commit: `0950c0b5` | License: `MIT`
+- Commit: `8e5936a9da` | License: `MIT`
 - Stack: Python, Node/TypeScript, Docker
 
 ## Capabilities Summary

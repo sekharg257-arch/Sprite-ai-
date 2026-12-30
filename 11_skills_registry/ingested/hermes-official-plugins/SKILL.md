@@ -6,7 +6,7 @@ description: Hermes Official Plugins ☤ The official plugins for Hermes Agent ,
 
 - Source: `https://github.com/NousResearch/hermes-official-plugins.git`
 - Local path: `13_vendor_reference/hermes-official-plugins`
-- Commit: `4ee5f2e` | License: `MIT`
+- Commit: `1b6b414` | License: `MIT`
 - Stack: Docs/Reference
 
 ## Capabilities Summary

@@ -258,6 +258,49 @@ export function useVoiceControls({
     toggleMic("live");
   };
 
+  // Say "stop" or press Esc while Sprite is talking to cut it off.
+  useEffect(() => {
+    if (!speaking) return;
+    let done = false;
+    const interrupt = () => {
+      if (done) return;
+      done = true;
+      stopSpeaking();
+      window.setTimeout(() => startListenRef.current?.(), 400);
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") interrupt();
+    };
+    window.addEventListener("keydown", onKey);
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecLike;
+      webkitSpeechRecognition?: new () => SpeechRecLike;
+    };
+    const ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    const ear = ctor ? new ctor() : null;
+    if (ear) {
+      ear.lang = lang;
+      ear.continuous = true;
+      ear.interimResults = true;
+      ear.onresult = (ev) => {
+        const last = ev.results[ev.results.length - 1] as unknown as { 0?: { transcript?: string } };
+        const heard = String(last?.[0]?.transcript ?? "").trim().toLowerCase();
+        if (/^(sprite[ ,]*)?(stop|wait|enough)[.!]?$/.test(heard)) interrupt();
+      };
+      ear.onerror = () => {};
+      ear.onend = () => {};
+      try {
+        ear.start();
+      } catch {
+        // Another listener is active; Esc still works
+      }
+    }
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      ear?.stop();
+    };
+  }, [speaking, lang, stopSpeaking]);
+
   const toggleOpenCV = useCallback(async () => {
     const next = !opencvOn;
     const url = next ? "/api/v1/gestures/start" : "/api/v1/gestures/stop";

@@ -6,7 +6,7 @@ description: Website - graphify.com &nbsp;&middot;&nbsp; Docs - docs.graphify.co
 
 - Source: `https://github.com/Graphify-Labs/graphify.git`
 - Local path: `13_vendor_reference/graphify`
-- Commit: `9306010` | License: `Apache-2.0`
+- Commit: `1ecd1cd` | License: `Apache-2.0`
 - Stack: Python, Docker
 
 ## Capabilities Summary

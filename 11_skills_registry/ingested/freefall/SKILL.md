@@ -6,7 +6,7 @@ description: The #1 open-source alternative to OpenAI Skydive. Talk, it clicks. 
 
 - Source: `https://github.com/walidboulanouar/freefall.git`
 - Local path: `13_vendor_reference/freefall`
-- Commit: `97ea463` | License: `MIT`
+- Commit: `9c899c0` | License: `MIT`
 - Stack: Python
 
 ## Capabilities Summary

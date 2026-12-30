@@ -6,7 +6,7 @@ description: composio.dev • Documentation • Quickstart • Composio gives yo
 
 - Source: `https://github.com/ComposioHQ/composio.git`
 - Local path: `13_vendor_reference/composio`
-- Commit: `6ea400b` | License: `MIT`
+- Commit: `0d8e73b` | License: `MIT`
 - Stack: Python, Node/TypeScript
 
 ## Capabilities Summary

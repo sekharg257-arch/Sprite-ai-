@@ -6,7 +6,7 @@ description: Welcome to Microsoft Agent Framework! Microsoft Agent Framework (MA
 
 - Source: `https://github.com/microsoft/agent-framework.git`
 - Local path: `13_vendor_reference/agent-framework`
-- Commit: `7e23e3f` | License: `MIT`
+- Commit: `e643cf8` | License: `MIT`
 - Stack: Docs/Reference
 
 ## Capabilities Summary

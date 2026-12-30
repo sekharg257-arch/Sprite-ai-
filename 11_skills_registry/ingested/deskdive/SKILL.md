@@ -1,15 +1,15 @@
 ---
 name: deskdive
-description: Give any AI model or coding agent native desktop eyes and hands on Linux, macOS, and Windows. One stripped Rust binary (` Upgrading from v0.4? Read th (Rust, un
+description: name - deskdive description - Native Rust open-source alternative to OpenAI Skydive for Linux, macOS, and Windows. One stripped binary under 25 MiB with (Rust, 
 ---
 # lymvista/DeskDive
 
 - Source: `https://github.com/lymvista/DeskDive.git`
 - Local path: `13_vendor_reference/DeskDive`
-- Commit: `730f43c` | License: `unknown`
+- Commit: `ed4c9b4` | License: `unknown`
 - Stack: Rust
 
 ## Capabilities Summary
-Give any AI model or coding agent native desktop eyes and hands on Linux, macOS, and Windows. One stripped Rust binary (` Upgrading from v0.4? Read the v0.5.0 upgrade and architecture note . Official site &amp; downloads ONLY: deskdive.dev and GitHub Releases . deskdive.org is an unofficial third-party site not affiliated with DeskDive. Live X11 run: click-through HUD excluded from frames, canvas reset held at local Confirm action? , Stop ack in 10.74 ms , Cancel ack in 15.89 ms . Human hands outrank ordinary automation.** Physical mouse or keyboard input pauses runs and releases held keys. Built-in `Confirm` cards require a local desktop click unreachable from any MCP tool. Native OS daemon, zero browser runtime.** Talks directly to `MIT-SHM`, `ScreenShot2`, `ScreenCaptureKit`, and `Win32` with click-through HUD overlays and zero CUDA required by default. Attach to your existing agent, 
+name: deskdive description: Native Rust open-source alternative to OpenAI Skydive for Linux, macOS, and Windows. One stripped binary under 25 MiB with Native Rust open-source alternative to OpenAI Skydive. Give any AI model or coding agent desktop eyes and hands in one binary under 25 MiB. English | 简体中文 | Deutsch | 日本語 | 한국어 | Español | Português | Русский Quick start · Benchmarks · DeskDive vs Skydive · FAQ Live desktop run: the floating HUD stays hidden from screenshots, risky actions pause at a local Confirm dialog, and Stop responds in ~11 ms. Native Rust speed, zero Electron bloat.** One stripped binary under `25 MiB` talks directly to Linux, macOS, and Windows APIs (` ` without changing existing providers or environment variables. Linux or macOS (Linux release archives include Wayland support) curl -fsSL https://deskdive.dev/install.sh | sh Windows (PowerShell) irm https://deskdiv
 
 Quarantined reference pointer: retrieved lazily via FTS5 so 60+ repos consume <5 MB RAM; never hot-load untrusted code in-process.

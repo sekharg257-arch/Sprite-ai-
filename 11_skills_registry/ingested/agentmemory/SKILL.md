@@ -6,7 +6,7 @@ description: AgentMemory gives AI agents persistent, local-first memory. Save a 
 
 - Source: `https://github.com/rohitg00/agentmemory.git`
 - Local path: `13_vendor_reference/agentmemory`
-- Commit: `52be2bf` | License: `Apache-2.0`
+- Commit: `b08dcf78` | License: `Apache-2.0`
 - Stack: Node/TypeScript
 
 ## Capabilities Summary

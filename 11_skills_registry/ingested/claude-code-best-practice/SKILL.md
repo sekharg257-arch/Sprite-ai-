@@ -6,7 +6,7 @@ description: claude-code-best-practice from vibe coding to agentic engineering -
 
 - Source: `https://github.com/shanraisshan/claude-code-best-practice.git`
 - Local path: `13_vendor_reference/claude-code-best-practice`
-- Commit: `b2e884c5` | License: `MIT`
+- Commit: `57f74f88` | License: `MIT`
 - Stack: Docs/Reference
 
 ## Capabilities Summary

@@ -1,9 +1,10 @@
-﻿"""Good morning + today's top headlines, printed and spoken. Run: python morning.py"""
+"""Good morning + today's top headlines, printed and spoken. Run: python morning.py"""
 import datetime
 import os
 import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 FEED = "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"
 
@@ -20,9 +21,19 @@ def greeting(hour):
 def speak(text):
     if os.name == "nt":
         script = ("Add-Type -AssemblyName System.Speech;"
-                  "(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:SAY)")
+                  "$v = New-Object System.Speech.Synthesis.SpeechSynthesizer; $v.Rate = -2; $v.Speak($env:SAY)")
         subprocess.run(["powershell", "-NoProfile", "-Command", script],
                        env={**os.environ, "SAY": text})
+
+
+def first_time_today():
+    mark = Path(__file__).with_name("data") / "news_spoken.txt"
+    today = datetime.date.today().isoformat()
+    if mark.exists() and mark.read_text() == today:
+        return False
+    mark.parent.mkdir(exist_ok=True)
+    mark.write_text(today)
+    return True
 
 
 def main():
@@ -36,6 +47,8 @@ def main():
     print(hello)
     for number, title in enumerate(news, 1):
         print(f"{number}. {title}")
+    if not first_time_today():
+        return
     speak(hello + " Here is today's news. " + ". ".join(news) if news else hello)
 
 

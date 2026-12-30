@@ -6,7 +6,7 @@ description: Hermes Agent Self-Evolution Evolve the instructions Hermes uses. Ch
 
 - Source: `https://github.com/NousResearch/hermes-agent-self-evolution.git`
 - Local path: `13_vendor_reference/hermes-agent-self-evolution`
-- Commit: `f2f35d5` | License: `MIT`
+- Commit: `3f009d0` | License: `MIT`
 - Stack: Python
 
 ## Capabilities Summary

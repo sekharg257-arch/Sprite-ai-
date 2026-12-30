@@ -6,7 +6,7 @@ description: Anthropic Cybersecurity Skills The largest open-source cybersecurit
 
 - Source: `https://github.com/mukul975/Anthropic-Cybersecurity-Skills.git`
 - Local path: `13_vendor_reference/Anthropic-Cybersecurity-Skills`
-- Commit: `87435c9` | License: `Apache-2.0`
+- Commit: `80a9124` | License: `Apache-2.0`
 - Stack: Docs/Reference
 
 ## Capabilities Summary

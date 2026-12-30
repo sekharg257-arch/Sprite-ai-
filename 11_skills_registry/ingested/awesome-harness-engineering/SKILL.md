@@ -6,7 +6,7 @@ description: Awesome Harness Engineering Curated resources, patterns, and templa
 
 - Source: `https://github.com/ai-boost/awesome-harness-engineering.git`
 - Local path: `13_vendor_reference/awesome-harness-engineering`
-- Commit: `5ff96ec` | License: `LICENSE`
+- Commit: `835f320` | License: `LICENSE`
 - Stack: Docs/Reference
 
 ## Capabilities Summary
