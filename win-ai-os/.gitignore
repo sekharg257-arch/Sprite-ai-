@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# WinAI-OS runtime state & transactions
+.winai_tx/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+logs/
+*.log
+
+# Secrets, keys, DPAPI blobs & certificates (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.kdbx
+*.dpapi
+credentials.json
+client_secret*.json
+service-account*.json
+
+# PWA / Node artifacts
+src/interfaces/pwa/node_modules/
+src/interfaces/pwa/dist/
+
+# Windows metadata
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/

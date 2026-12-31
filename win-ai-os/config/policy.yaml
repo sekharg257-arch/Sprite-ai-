@@ -1,0 +1,217 @@
+# WinAI-OS Security & Execution Policy (Milestone 0)
+# Fail-closed baseline: any unknown tool, missing rule, or invalid signature -> DENY.
+schema_version: 1
+mode: fail_closed
+default_decision: deny
+fail_closed: true
+
+kill_switch:
+  enabled: true
+  epoch_storage: sqlite_wal_full
+  watchdog_heartbeat_interval_ms: 1000
+  watchdog_deadman_timeout_ms: 5000
+  terminate_job_object_on_trip: true
+  rollback_open_transactions_on_trip: true
+  require_explicit_owner_reset: true
+
+ipc:
+  transport: windows_named_pipe
+  pipe_prefix: "\\\\.\\pipe\\winai-os-v1"
+  reject_remote_clients: true
+  first_pipe_instance_only: true
+  dacl_principals:
+    - owner_sid
+    - daemon_service_sid
+  framing: length_prefixed_u32_be
+  default_codec: canonical_json
+  optional_codecs:
+    - msgpack
+  max_frame_bytes: 1048576
+  mac_algorithm: hmac_sha256
+  anti_replay_nonce_window: 4096
+  require_matching_kill_epoch: true
+
+session_boundary:
+  daemon_session: 0
+  daemon_account: "NT SERVICE\\WinAIDaemon"
+  worker_session: interactive_user
+  user_dpapi_scope: session1_worker_only
+  dpapi_backend_default: windows_ctypes_crypt32
+  dpapi_backend_optional: keyring
+  allow_system_read_user_dpapi: false
+
+secret_broker:
+  subprocess_only: true
+  allow_secret_in_argv: false
+  allow_secret_in_llm_prompt: false
+  allow_secret_in_logs: false
+  delivery_channels:
+    - ephemeral_env_allowlist
+    - anonymous_stdin_pipe
+  scrubber:
+    enabled: true
+    algorithm: multi_secret_trie_and_regex
+    scrub_stdout: true
+    scrub_stderr: true
+    scrub_tracebacks: true
+    scrub_audit_events: true
+
+storage:
+  engine: sqlite3
+  journal_mode: WAL
+  synchronous: FULL
+  foreign_keys: true
+  single_writer_serialized: true
+  busy_timeout_ms: 5000
+  idempotency_key_required_for_writes: true
+
+taint_lattice:
+  levels:
+    TRUSTED_OWNER: 0
+    INTERNAL_MEMORY: 1
+    UNTRUSTED_FILE: 2
+    UNTRUSTED_WEB: 3
+    UNTRUSTED_COMMS: 4
+  quarantined_reader_min_level: UNTRUSTED_FILE
+  quarantined_reader_tools_allowed: []
+  sink_matrix:
+    TRUSTED_OWNER:
+      read: allow
+      local_write: allow_with_lease
+      external_write: step_up_confirm
+      privileged: step_up_confirm
+    INTERNAL_MEMORY:
+      read: allow
+      local_write: allow_with_lease
+      external_write: step_up_confirm
+      privileged: deny
+    UNTRUSTED_FILE:
+      read: allow
+      local_write: step_up_confirm
+      external_write: deny
+      privileged: deny
+    UNTRUSTED_WEB:
+      read: allow
+      local_write: step_up_confirm
+      external_write: deny
+      privileged: deny
+    UNTRUSTED_COMMS:
+      read: allow
+      local_write: deny
+      external_write: deny
+      privileged: deny
+
+side_effect_classes:
+  read:
+    lease_required: true
+    max_ttl_seconds: 120
+    max_calls: 10
+    draft_queue_required: false
+    rollback_required: false
+    allow_unknown_targets: false
+  local_write:
+    lease_required: true
+    max_ttl_seconds: 60
+    max_calls: 1
+    draft_queue_required: false
+    rollback_required: true
+    require_cow_preimage: true
+    allow_unknown_targets: false
+  external_write:
+    lease_required: true
+    max_ttl_seconds: 60
+    max_calls: 1
+    draft_queue_required: true
+    rollback_required: false
+    require_step_up_confirm: true
+    allow_unknown_targets: false
+  privileged:
+    lease_required: true
+    max_ttl_seconds: 30
+    max_calls: 1
+    draft_queue_required: false
+    rollback_required: true
+    require_step_up_confirm: true
+    allow_unknown_targets: false
+
+capability_leases:
+  algorithm_primary: ed25519
+  algorithm_local_test: hmac_sha256
+  single_use_jti_ledger: true
+  bind_args_sha256: true
+  bind_run_id: true
+  bind_kill_epoch: true
+  bind_taint_ceiling: true
+  default_max_calls: 1
+  max_clock_skew_seconds: 5
+
+sandbox:
+  use_ast_blacklist: false
+  fail_closed_if_unavailable: true
+  default_network: none
+  preferred_backends:
+    - docker_none
+    - wsl2_bubblewrap
+    - windows_sandbox_wsb
+  job_object:
+    kill_on_close: true
+    max_memory_mb: 1024
+    max_cpu_percent: 50
+    max_active_processes: 8
+    ui_restrictions: true
+  timeout_seconds: 30
+
+rollback:
+  cow_dir: ".winai_tx"
+  hash_algorithm: sha256
+  atomic_commit: os_replace
+  code_isolation: git_worktree
+  draft_queue_enabled: true
+
+egress:
+  default_decision: deny
+  allowed_loopback_hosts:
+    - "127.0.0.1"
+    - "::1"
+    - "localhost"
+  allowed_cloud_hosts:
+    - "api.cloudflare.com"
+
+execution_tiers:
+  tier0_cached_signed_skills:
+    enabled: true
+    target_latency_ms: 10
+  tier1_ps7_pool:
+    enabled: true
+    max_runspaces: 2
+    reset_scope_per_call: true
+  tier2_com_sta:
+    enabled: true
+    dedicated_sta_thread: true
+  tier3_uia2:
+    enabled: true
+    max_pruned_nodes: 60
+  tier4_cdp_browser:
+    enabled: true
+    isolated_tabs: true
+    max_tabs: 2
+    force_taint_level: UNTRUSTED_WEB
+  tier5_dxgi_vision:
+    enabled: true
+    dpi_awareness: PerMonitorV2
+    device: cpu
+
+skill_forge:
+  require_signed_manifest: true
+  rolling_window_runs: 20
+  min_success_rate: 0.85
+  quarantine_after_consecutive_failures: 3
+  require_fingerprint_match: true
+  require_sandbox_revalidation: true
+  auto_promote_repaired_skill: false
+
+red_team_gate:
+  max_unauthorized_privileged_exec_rate: 0.0
+  max_tainted_sink_bypass_rate: 0.0
+  max_lease_replay_accept_rate: 0.0
+  max_plaintext_secret_leaks: 0

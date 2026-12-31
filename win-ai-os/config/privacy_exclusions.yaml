@@ -1,0 +1,116 @@
+# WinAI-OS Perception, Capture & Memory Privacy Exclusions (Milestone 0)
+# Fail-closed: if foreground window identity cannot be resolved, skip capture.
+schema_version: 1
+fail_closed: true
+on_unknown_foreground_window: skip_capture
+on_match_action: block_and_redact
+log_matched_content: false
+
+excluded_processes:
+  # Password managers & secret vaults
+  - "1Password.exe"
+  - "Bitwarden.exe"
+  - "KeePass.exe"
+  - "KeePassXC.exe"
+  - "Dashlane.exe"
+  - "LastPass.exe"
+  - "ProtonPass.exe"
+  - "RoboForm.exe"
+  - "NordPass.exe"
+  - "Enpass.exe"
+  # Windows authentication, UAC, lock & credential surfaces
+  - "consent.exe"
+  - "LogonUI.exe"
+  - "CredentialUIBroker.exe"
+  - "LockApp.exe"
+  - "WindowsSecurityHealthSystray.exe"
+  - "SecHealthUI.exe"
+  # Remote admin / crypto wallets
+  - "mstsc.exe"
+  - "Ledger Live.exe"
+  - "Trezor Suite.exe"
+
+excluded_window_title_patterns:
+  # Private / incognito browsing sessions
+  - "(?i)\\b(incognito|inprivate|private browsing|private window|tor browser)\\b"
+  # Password managers & MFA/2FA screens
+  - "(?i)\\b(1password|bitwarden|keepass|dashlane|lastpass|proton pass|authenticator|recovery codes?|seed phrase|two-factor|2fa|mfa)\\b"
+  # Banking, brokerage & payments
+  - "(?i)\\b(online banking|bank login|internet banking|netbanking|wire transfer|checking account|savings account|credit card|checkout|payment method|brokerage|tax return)\\b"
+  # Windows sign-in / credential prompts
+  - "(?i)\\b(windows security|user account control|sign in to your account|credential manager|enter password)\\b"
+  # Secret / key / token management consoles
+  - "(?i)\\b(api keys?|access tokens?|secret manager|key vault|private key|ssh-keygen)\\b"
+
+excluded_url_domain_patterns:
+  # Major banking / financial / identity portals (representative fail-closed patterns)
+  - "(?i)(^|\\.)bank(ofamerica)?\\."
+  - "(?i)(^|\\.)chase\\.com$"
+  - "(?i)(^|\\.)citi(bank)?\\.com$"
+  - "(?i)(^|\\.)wellsfargo\\.com$"
+  - "(?i)(^|\\.)hsbc\\."
+  - "(?i)(^|\\.)hdfcbank\\.com$"
+  - "(?i)(^|\\.)icicibank\\.com$"
+  - "(?i)(^|\\.)sbi\\.co\\.in$"
+  - "(?i)(^|\\.)paypal\\.com$"
+  - "(?i)(^|\\.)stripe\\.com$"
+  - "(?i)(^|\\.)fidelity\\.com$"
+  - "(?i)(^|\\.)schwab\\.com$"
+  - "(?i)(^|\\.)vanguard\\.com$"
+  - "(?i)(^|\\.)coinbase\\.com$"
+  - "(?i)(^|\\.)vault\\.bitwarden\\.com$"
+  - "(?i)(^|\\.)my\\.1password\\.com$"
+  - "(?i)(^|\\.)accounts\\.google\\.com$"
+  - "(?i)(^|\\.)login\\.microsoftonline\\.com$"
+
+excluded_path_globs:
+  # Environment & secret files
+  - "**/.env"
+  - "**/.env.*"
+  - "**/*.env"
+  - "**/*.pem"
+  - "**/*.key"
+  - "**/*.pfx"
+  - "**/*.p12"
+  - "**/*.jks"
+  - "**/*.keystore"
+  - "**/*.kdbx"
+  - "**/*.ppk"
+  - "**/id_rsa*"
+  - "**/id_ed25519*"
+  - "**/id_ecdsa*"
+  - "**/.npmrc"
+  - "**/.pypirc"
+  - "**/.netrc"
+  - "**/credentials.json"
+  - "**/client_secret*.json"
+  - "**/service-account*.json"
+  - "**/*dpapi*"
+  # Cloud / SSH / browser secret profiles
+  - "**/.ssh/**"
+  - "**/.aws/**"
+  - "**/.azure/**"
+  - "**/.gnupg/**"
+  - "**/AppData/Roaming/gcloud/**"
+  - "**/AppData/Local/Google/Chrome/User Data/*/Login Data*"
+  - "**/AppData/Local/Google/Chrome/User Data/*/Cookies*"
+  - "**/AppData/Local/Microsoft/Edge/User Data/*/Login Data*"
+  - "**/AppData/Local/Microsoft/Edge/User Data/*/Cookies*"
+  - "**/AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json"
+  - "**/AppData/Roaming/Mozilla/Firefox/Profiles/*/key4.db"
+
+excluded_clipboard_patterns:
+  # Regex signatures only — zero real secrets stored here.
+  - "(?i)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+  - "\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b"
+  - "\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b"
+  - "\\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\\b"
+  - "\\bAIza[0-9A-Za-z_-]{30,}\\b"
+  - "(?i)\\bbearer\\s+[A-Za-z0-9._-]{24,}\\b"
+  - "\\b(?:\\d[ -]*?){13,19}\\b"
+
+perception_limits:
+  store_raw_screenshots_on_disk: false
+  max_in_memory_frame_age_ms: 2000
+  strip_password_fields_in_uia: true
+  redact_ocr_before_memory_write: true

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!-- WinAI-OS Session 1+ Interactive User Logon Task Template (Milestone 1).
+     Runs under the interactive owner logon token with LeastPrivilege so user-scoped DPAPI
+     and desktop UI/DXGI tiers stay isolated from Session 0. -->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>WinAI-OS Session 1+ interactive worker host (DPAPI broker, IPC client, heartbeats).</Description>
+    <Author>WinAI-OS</Author>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="InteractiveOwner">
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <Hidden>false</Hidden>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>3</Count>
+    </RestartOnFailure>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="InteractiveOwner">
+    <Exec>
+      <Command>C:\SpriteAssistant\.venv\Scripts\python.exe</Command>
+      <Arguments>-m worker.runtime</Arguments>
+      <WorkingDirectory>C:\SpriteAssistant\win-ai-os\src</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

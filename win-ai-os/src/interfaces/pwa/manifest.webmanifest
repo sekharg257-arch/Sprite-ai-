@@ -1,0 +1,21 @@
+{
+  "name": "WinAI-OS Control Plane",
+  "short_name": "WinAI-OS",
+  "description": "Fail-closed, least-privilege local Windows 11 agent control plane.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060a12",
+  "theme_color": "#0a1628",
+  "lang": "en",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23060a12'/%3E%3Ccircle cx='96' cy='96' r='58' fill='none' stroke='%2338bdf8' stroke-width='10'/%3E%3Ccircle cx='96' cy='96' r='26' fill='none' stroke='%230ea5e9' stroke-width='8'/%3E%3Ccircle cx='96' cy='96' r='10' fill='%2338bdf8'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

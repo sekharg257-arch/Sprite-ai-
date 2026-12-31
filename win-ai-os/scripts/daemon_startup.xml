@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!-- WinAI-OS Session 0 Headless Startup Task Template (Milestone 1).
+     Least-privilege note: after service registration, bind to a dedicated virtual account
+     such as NT SERVICE\WinAIDaemon rather than broad Administrator/SYSTEM whenever supported.
+     Never embed plaintext passwords in this XML. -->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>WinAI-OS Session 0 supervision daemon (loopback control plane, kill_epoch, audit WAL).</Description>
+    <Author>WinAI-OS</Author>
+  </RegistrationInfo>
+  <Triggers>
+    <BootTrigger>
+      <Enabled>true</Enabled>
+    </BootTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="DaemonAccount">
+      <UserId>NT SERVICE\WinAIDaemon</UserId>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <Hidden>true</Hidden>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>5</Count>
+    </RestartOnFailure>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="DaemonAccount">
+    <Exec>
+      <Command>C:\SpriteAssistant\.venv\Scripts\python.exe</Command>
+      <Arguments>-m daemon.app</Arguments>
+      <WorkingDirectory>C:\SpriteAssistant\win-ai-os\src</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

@@ -1,0 +1,99 @@
+# WinAI-OS Hybrid Model Router Configuration (Milestone 0)
+# Hardware target: Dell G15 5530 | RTX 3050 6 GB Laptop GPU | Intel UHD | 16 GB RAM
+# Rule: GPU-0 is reserved strictly for System 1 local Ollama; perception is CPU-only.
+# Credential fields reference env/vault KEY NAMES ONLY — never plaintext secrets.
+schema_version: 1
+
+hardware_budget:
+  machine_profile: "Dell G15 5530"
+  gpu_primary: "NVIDIA GeForce RTX 3050 6GB Laptop GPU"
+  gpu_integrated: "Intel(R) UHD Graphics"
+  cuda_visible_devices_system1: "0"
+  vram_total_mb: 6144
+  vram_reserved_os_mb: 1280
+  vram_system1_cap_mb: 4608
+  vram_margin_mb: 256
+  ram_total_gb: 16
+  ram_headroom_mb: 3072
+  perception_device: cpu
+  vad_device: cpu
+  ocr_device: cpu
+  embeddings_device: cpu
+
+routing:
+  default_tier: system1_local
+  off_laptop_default: false
+  off_laptop_requires_explicit_consent: true
+  enforce_privacy_gate_before_off_laptop: true
+  max_daily_cloud_cost_usd: 0.25
+  max_hourly_cloud_requests: 30
+  latency_slo_ms:
+    tier0_skill: 10
+    system1_local_ttft: 1200
+    system1_local_total: 8000
+    system2_cloud_total: 20000
+  circuit_breaker:
+    cooldown_http_429_seconds: 60
+    cooldown_http_401_403_seconds: 300
+    cooldown_http_5xx_seconds: 30
+    respect_retry_after_header: true
+    max_consecutive_failures: 3
+    redact_url_identifiers_on_error: true
+
+models:
+  system1_local:
+    provider: ollama
+    enabled: true
+    off_laptop: false
+    base_url: "http://127.0.0.1:11434"
+    device: "gpu:0"
+    model: "qwen2.5:3b-instruct"
+    fallback_model: "llama3.2:3b-instruct"
+    max_vram_mb: 4608
+    num_ctx: 4096
+    max_concurrent_requests: 1
+    keep_alive: "5m"
+    cost_usd_per_1m_input_tokens: 0.0
+    cost_usd_per_1m_output_tokens: 0.0
+    roles:
+      - quarantined_reader
+      - triage_classifier
+      - simple_planner
+
+  system2_cloudflare_workers_ai:
+    provider: cloudflare_workers_ai
+    enabled: false
+    off_laptop: true
+    endpoint_template: "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions"
+    account_id_env_ref: "CLOUDFLARE_ACCOUNT_ID"
+    api_token_env_ref: "CLOUDFLARE_API_TOKEN"
+    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    free_tier_daily_neurons: 10000
+    daily_neuron_cap: 9000
+    cost_cap_usd_per_day: 0.0
+    max_requests_per_hour: 20
+    max_context_tokens: 8192
+    notes: "Optional free-tier escalation (10k Neurons/day); stays disabled until owner opts in."
+
+  system2_openai_compat:
+    provider: openai_compat
+    enabled: false
+    off_laptop: true
+    base_url: ""
+    api_key_env_ref: "WINAI_SYSTEM2_API_KEY"
+    model: ""
+    cost_cap_usd_per_day: 0.25
+    max_requests_per_hour: 10
+    max_context_tokens: 16384
+    notes: "Disabled by default. Requires explicit owner opt-in and privacy check."
+
+  perception_cpu:
+    provider: local_cpu
+    enabled: true
+    off_laptop: false
+    device: cpu
+    gpu_memory_mb: 0
+    vad_engine: "energy_or_silero_cpu"
+    ocr_engine: "rapidocr_or_windows_ocr_cpu"
+    embedding_engine: "local_cpu_compact"
+    max_ram_mb: 1536

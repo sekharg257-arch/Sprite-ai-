@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1628">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss://*; font-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+  >
+  <title>WinAI-OS Control Plane</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar glass">
+      <div class="brand-row">
+        <div class="arc-ring" aria-hidden="true"></div>
+        <div>
+          <h1 class="brand-title">WinAI-OS</h1>
+          <p class="brand-subtitle">Local Zero-Trust Control Plane</p>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <span id="daemon-status" class="pill pill-neutral" role="status">OFFLINE PREVIEW</span>
+        <span id="epoch-badge" class="pill pill-cyan">epoch 0</span>
+        <span id="ws-status" class="pill pill-neutral">ws disconnected</span>
+        <button id="connect-btn" type="button" class="btn btn-secondary">Connect</button>
+        <button id="kill-btn" type="button" class="btn btn-danger">EMERGENCY KILL</button>
+      </div>
+    </header>
+
+    <section id="kill-banner" class="kill-banner hidden" role="alert">
+      <div class="kill-banner-text">
+        <strong>KILL SWITCH ACTIVE</strong>
+        <span id="kill-reason">All active capability leases revoked.</span>
+      </div>
+      <div class="resume-controls">
+        <label for="resume-reason-input" class="sr-only">Resume reason</label>
+        <input
+          id="resume-reason-input"
+          type="text"
+          class="text-input"
+          maxlength="256"
+          placeholder="Explicit owner reason to resume"
+        >
+        <button id="resume-btn" type="button" class="btn btn-warning">Resume Daemon</button>
+      </div>
+    </section>
+
+    <nav class="tab-bar glass" role="tablist" aria-label="Control Plane Views">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="dag">
+        DAG Graph
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="approvals">
+        Approvals
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="audit">
+        Audit Replay
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="stream">
+        Stream &amp; Auth
+      </button>
+    </nav>
+
+    <main class="content">
+      <section id="panel-dag" class="panel active" role="tabpanel" aria-label="DAG Graph Viewer">
+        <div class="panel-header">
+          <div>
+            <h2>Live DAG Graph Viewer</h2>
+            <p class="muted">Topological execution waves with checkpointed replay states.</p>
+          </div>
+          <span id="dag-run-badge" class="pill pill-cyan">demo-run</span>
+        </div>
+        <div id="dag-waves" class="dag-waves"></div>
+      </section>
+
+      <section id="panel-approvals" class="panel" role="tabpanel" aria-label="Approval Diff Cards">
+        <div class="panel-header">
+          <div>
+            <h2>Approval Diff Cards</h2>
+            <p class="muted">Immutable SHA-256 argument binding required before approval.</p>
+          </div>
+          <span id="approval-count" class="pill pill-amber">0 pending</span>
+        </div>
+        <div id="approval-list" class="card-grid"></div>
+      </section>
+
+      <section id="panel-audit" class="panel" role="tabpanel" aria-label="Audit Replay Viewer">
+        <div class="panel-header">
+          <div>
+            <h2>Audit Replay Viewer</h2>
+            <p class="muted">Append-only SQLite WAL SHA-256 hash-chain verification.</p>
+          </div>
+          <div class="inline-actions">
+            <span id="audit-chain-badge" class="pill pill-neutral">UNVERIFIED</span>
+            <span id="audit-count-badge" class="pill pill-neutral">0 entries</span>
+            <button id="refresh-audit-btn" type="button" class="btn btn-secondary">Verify Chain</button>
+          </div>
+        </div>
+        <div id="audit-list" class="audit-list"></div>
+      </section>
+
+      <section id="panel-stream" class="panel" role="tabpanel" aria-label="Stream and Security">
+        <div class="card-grid">
+          <article class="glass card">
+            <h2>WebAuthn / FIDO2 Passkey Hook</h2>
+            <p class="muted">
+              Step-up verification uses <code>navigator.credentials.get</code> bound to exact
+              <code>args_sha256</code>. Disabled safely when platform passkeys are unavailable.
+            </p>
+            <div class="status-row">
+              <span id="passkey-status" class="pill pill-neutral">READY (STUB)</span>
+              <button id="passkey-test-btn" type="button" class="btn btn-secondary">
+                Check Passkey Hook
+              </button>
+            </div>
+            <p id="passkey-detail" class="mono-note">No assertion requested.</p>
+          </article>
+
+          <article class="glass card">
+            <h2>WebRTC Screen Stream (Stub)</h2>
+            <p class="muted">
+              Private Tailscale/loopback preview only. Raw screenshots are never written to disk
+              and stream tracks terminate immediately on emergency kill.
+            </p>
+            <div class="stream-frame" aria-label="Screen stream preview placeholder">
+              <video id="screen-video" class="stream-video hidden" playsinline muted></video>
+              <span id="stream-placeholder" class="muted">Stream idle — owner consent required</span>
+            </div>
+            <div class="status-row">
+              <span id="stream-status" class="pill pill-neutral">IDLE</span>
+              <div class="inline-actions">
+                <button id="stream-start-btn" type="button" class="btn btn-secondary">
+                  Connect Stub
+                </button>
+                <button id="stream-stop-btn" type="button" class="btn btn-danger-outline">
+                  Stop
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer muted">
+      <span id="toast" role="status" aria-live="polite">Shell ready. Offline cache stores static UI assets only.</span>
+    </footer>
+  </div>
+</body>
+</html>
