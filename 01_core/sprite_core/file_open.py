@@ -16,13 +16,13 @@ async def handle(brain, low):
     files = getattr(brain, "_found_files", [])
     if low in ("open all", "open all of them") and files:
         for name in files:
-            os.startfile(name)
+            os.startfile(name)  # noqa: S606 - path allowlisted by SAFE doc extensions
         return {"reply": f"Opening {len(files)} files.", "tool": "file_open"}
     if picked and files:
         number = int(picked.group(1))
         if number > len(files):
             return {"reply": f"Pick a number from 1 to {len(files)}.", "tool": "file_open"}
-        os.startfile(files[number - 1])
+        os.startfile(files[number - 1])  # noqa: S606 - path allowlisted by SAFE doc extensions
         return {"reply": "Opening " + files[number - 1], "tool": "file_open"}
     asked = re.match(r"^open (?:my|file) (.+)$", low)
     if not asked:

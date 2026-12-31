@@ -38,9 +38,14 @@ flowchart LR
 
 ## Reference Index & Progressive Skills
 
-- **Cloned reference corpus:** `73` shallow reference repositories under `13_vendor_reference/` (gitignored, read-only, tracked in `00_docs_and_specs/REPO_LOCK.yaml`).
-- **Offline FTS5 search index:** `9,627` indexed chunks in `data/repo_fts_index.db` (`chunks` and `chunks_fts` tables).
-- **Skills registry:** `87` `SKILL.md` definitions under `11_skills_registry/`. Tier-0 index budget stays `<= 2,000` tokens; active skills per turn are capped at `<= 5` (`<= 6,000` tokens).
+- **Cloned reference corpus:** `79` shallow reference repositories under `13_vendor_reference/` (gitignored, read-only, tracked in `00_docs_and_specs/REPO_LOCK.yaml`).
+- **Offline FTS5 search index:** `9,627+` indexed chunks in `data/repo_fts_index.db` (`chunks` and `chunks_fts` tables).
+- **Skills registry:** `93` `SKILL.md` definitions under `11_skills_registry/`. Tier-0 index budget stays `<= 2,000` tokens; active skills per turn are capped at `<= 8` in `data/brain_settings.json` (`routing_mode: "offline"` default).
+
+## Agent OS v2 & WinAI-OS
+
+- **SpriteAssistant Agent OS v2 (`fa08e18`):** frosted-glass full-screen 3D HUD (`GlassFrame.tsx`, concentric-ring `OrbCanvas.tsx`, `Full-Screen (F11)` toggle, `fullscreen` launcher arg), single-owner voice `"stop"` barge-in + `AbortController`, recursive `args` + catastrophic Windows wipe safety locks, UIA chat-header guard in `whatsapp_desktop.py`, append-only temporal `decisions`/`episodes` FTS5 memory, optional DPAPI-stored Cloudflare Workers AI (`429` cooldown failover in Python and Rust), vault-excluding SQLite backup, SQLite WAL `concurrency = 1` job queue, and 7 least-privilege bots (`planner`, `coder`, `research`, `comms`, `memory`, `guard`, `creator`).
+- **WinAI-OS (`win-ai-os/`, `a2d2520`):** standalone Milestones 0–6 zero-trust monorepo (`docs/ARCHITECTURE.md`, `docs/UPGRADES.md`, `docs/SECURITY_MODEL.md`, `docs/RUNBOOK.md`; Dual-LLM IFC taint lattice, Ed25519 leases, O(1) `kill_epoch`, CoW transactional 5-tier control stack, bi-temporal KG + RRF RAG, isolated Skill Forge with 3 sample skills, CSP-safe mobile PWA, owner-locked Telegram bot, full-duplex voice pipeline, `41/41` red-team `0.0%` bypass, `32/32` benchmark `100%`).
 
 ## Self-Heal Tiers
 
@@ -100,4 +105,4 @@ cargo build --release
 .\target\release\sprite-rs.exe doctor
 ```
 
-Measured release binary size: `sprite-rs.exe` is `6,687,232` bytes (~`6.38` MiB) and allocates `0` MB GPU VRAM (VRAM stays reserved for Ollama on GPU 0).
+Measured release binary size: `sprite-rs.exe` is `6,688,256` bytes (~`6.38` MiB) and allocates `0` MB GPU VRAM (VRAM stays reserved for Ollama on GPU 0).

@@ -1,7 +1,9 @@
 """Repo brain: auto-refreshing search over 13_vendor_reference."""
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from sprite_core.repo_index import RepoKnowledgeIndex
 
@@ -32,17 +34,29 @@ def search(query: str, limit: int = 6) -> str:
 
 
 def add(url: str) -> None:
+    if not url.startswith("https://github.com/"):
+        raise ValueError("Only https://github.com/ repository URLs are allowed")
+    git_exe = shutil.which("git")
+    if git_exe is None:
+        raise RuntimeError("git executable not found on PATH")
     name = url.rstrip("/").split("/")[-1].removesuffix(".git")
-    subprocess.run(["git", "clone", "--depth", "1", url, str(REPOS / name)], check=True)
+    if not name or name in {".", ".."} or "/" in name or "\\" in name:
+        raise ValueError(f"Invalid repository name derived from {url!r}")
+    subprocess.run([git_exe, "clone", "--depth", "1", url, str(REPOS / name)], check=True)  # noqa: S603
     print(f"Added {name}. It will be indexed on the next search.")
 
 
 def serve() -> None:
+    server_cls: Any
     try:
-        from mcp.server.mcpserver import MCPServer as Server  # mcp 2.x
+        from mcp.server.mcpserver import MCPServer as _McpServer  # mcp 2.x
+
+        server_cls = _McpServer
     except ImportError:
-        from mcp.server.fastmcp import FastMCP as Server  # mcp 1.x
-    server = Server("repo-brain")
+        import importlib
+
+        server_cls = importlib.import_module("mcp.server.fastmcp").FastMCP  # mcp 1.x
+    server = server_cls("repo-brain")
 
     @server.tool()
     def search_my_repos(query: str) -> str:

@@ -7,7 +7,7 @@ Clean-room Apache-2.0 multi-crate Rust workspace synthesized from the strongest 
 - `crates/sprite-core` — shared config, `EventBus`, `OrbState`, `TypedRegistry`, RTX 3050 + RAM telemetry (`sysinfo` + read-only `nvidia-smi`).
 - `crates/sprite-security` — secret redaction, prompt-injection scanner, taint escalation, SSRF guard, SHA-256 `ApprovalToken` HITL binding, double-Esc `KillSwitch` & `InputArbiter`.
 - `crates/sprite-memory` — 3-tier memory (`L1` RAM ring buffer, `L2` SQLite FTS5 facts in `data/sprite_rs_memory.db`, `L3` audit log & `11_skills_registry/` `SKILL.md` indexer).
-- `crates/sprite-models` — native Windows DPAPI `.dpapi` vault reader (`zeroize`) + async HTTP `429` cooldown failover router (Ollama GPU 0, Gemini, Groq, OpenRouter, NVIDIA NIM, OpenAI, Tavily, Brave).
+- `crates/sprite-models` — native Windows DPAPI `.dpapi` vault reader (`zeroize`) + async HTTP `429` cooldown failover router (Ollama GPU 0, Gemini, Groq, OpenRouter, NVIDIA NIM, Cloudflare Workers AI, OpenAI, Tavily, Brave).
 - `crates/sprite-tools` — argv-only Windows app/URI launcher (zero `shell=True`, zero `cmd /c`), 67-repo vendor scanner, reversible file organizer w/ JSON undo log, `contacts.json` lookup.
 - `crates/sprite-ring` — clean-room SpriteRing port (<=140-char sanitized spoken alerts, 6/hr cap, DND, 40-word vocabulary, `twring_requests.md`, approval escalation timers).
 - `crates/sprite-cli` — `sprite-rs.exe` CLI (`clap`), loopback-only Axum 0.7 HTTP/WS server + `ServeDir` HUD host, and pure-Rust stdio JSON-RPC 2.0 MCP server.
@@ -15,7 +15,7 @@ Clean-room Apache-2.0 multi-crate Rust workspace synthesized from the strongest 
 ## Hardware & Security Invariants
 
 - **RTX 3050 6GB VRAM:** dedicated to Ollama (`main_gpu: 0`); `sprite-rs` allocates 0 MB VRAM.
-- **Verified footprint:** `6.37 MB` release executable (`sprite-rs.exe`), `~10.96 MB` RAM, `0 MB` VRAM.
+- **Verified footprint:** `6.38 MB` (`6,688,256` bytes) release executable (`sprite-rs.exe`), `~10.96 MB` RAM, `0 MB` VRAM.
 - **Loopback only:** binds strictly to `127.0.0.1`.
 - **Zero `shell=True` / `cmd /c`:** every subprocess uses explicit argv lists.
 - **No unsigned hot-loading:** `allow_hot_load_unsigned_code` is hardcoded to `false`.
