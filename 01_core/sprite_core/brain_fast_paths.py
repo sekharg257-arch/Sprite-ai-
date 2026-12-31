@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import asyncio
-
 import ast
+import asyncio
 import json
 import re
 import uuid
@@ -10,7 +9,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from sprite_core import file_open, find_all, pc_control, spoken
 from sprite_core.brain_helpers import safe_calculate
+from sprite_core.brain_v2_paths import handle_v2_paths
 from sprite_core.media_studio import create_video_pack
 from sprite_core.models import ActivityTag, ApprovalToken, ToolProposal
 from sprite_core.policy import redact_secrets
@@ -20,10 +21,6 @@ from sprite_core.system_tools import (
     build_google_search_url,
     build_youtube_url,
 )
-from sprite_core import file_open
-from sprite_core import find_all
-from sprite_core import pc_control
-from sprite_core import spoken
 from sprite_core.voice_tts import VOICE_PRESETS, resolve_voice_preset
 
 _GITHUB_URL_IN_TEXT_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?", re.IGNORECASE)
@@ -742,6 +739,7 @@ async def dispatch_fast_path(brain: Any, raw_text: str) -> dict[str, Any] | None
         lambda: handle_engines(brain, text, low),
         lambda: handle_self_dev(brain, text, low),
         lambda: handle_creator_studio(text, low),
+        lambda: handle_v2_paths(brain, text, low),
         lambda: handle_memory_and_notes(brain, text, low),
     )
     for call in mid_handlers:

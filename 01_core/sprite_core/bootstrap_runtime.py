@@ -5,10 +5,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sprite_core.backup import create_backup
+from sprite_core.bots import BotRegistry
 from sprite_core.brain import SpriteBrain
+from sprite_core.brain_v2_paths import extract_decision_query
 from sprite_core.config import SpriteSettings, load_settings
 from sprite_core.engines import RepoEngineRegistry
 from sprite_core.gesture_engine import OpenCVGestureEngine
+from sprite_core.job_queue import JobQueue
 from sprite_core.mcp_bus import MCPToolSpec
 from sprite_core.models import RiskTier
 from sprite_core.repo_index import RepoKnowledgeIndex
@@ -30,7 +34,7 @@ from sprite_core.system_tools import (
     write_note,
 )
 from sprite_core.twring_bridge import SpriteRing
-from sprite_core.vault import ALLOWED_API_KEYS, DpapiVault
+from sprite_core.vault import ALLOWED_API_KEYS, CLOUDFLARE_DEFAULT_MODEL, DpapiVault
 from sprite_core.vision_eyes import see_and_describe
 from sprite_core.whatsapp_desktop import (
     search_whatsapp_contact,
@@ -61,6 +65,8 @@ class SpriteRuntime:
     twring: SpriteRing
     self_dev: SelfDevAgent
     self_heal: SelfHealEngine
+    job_queue: JobQueue
+    bots: BotRegistry
     data_dir: Path
     skills_dir: Path
     hud_dist_dir: Path
@@ -360,6 +366,48 @@ def _register_core_tools(
         router.mcp.register_tool(MCPToolSpec("local", "self_heal_run", "Run bounded Tier-A runtime recovery (Ollama GPU-0, DB/FTS index, camera lock)", {}, RiskTier.SCOPED_WRITE, handler=_sh_run))
 
 
+def _register_v2_tools(router: SpriteRouter, memory: ThreeTierMemory, backup_dir: Path) -> None:
+    async def _dec_record(args: dict[str, Any]) -> dict[str, Any]:
+        return dict(
+            memory.record_decision(
+                "owner",
+                str(args.get("topic", "decision")),
+                str(args.get("decision", "")),
+                rationale=str(args.get("rationale", "")),
+                tags=str(args.get("tags", "")),
+            )
+        )
+
+    async def _dec_search(args: dict[str, Any]) -> list[dict[str, Any]]:
+        raw_q = str(args.get("query", ""))
+        topic_q, since_iso, until_iso, label = extract_decision_query(raw_q)
+        if not label:
+            topic_q, since_iso, until_iso = raw_q, None, None
+        return [
+            dict(item)
+            for item in memory.search_decisions(
+                query=topic_q,
+                user_id="owner",
+                since_iso=since_iso,
+                until_iso=until_iso,
+                limit=int(args.get("limit", 20)),
+            )
+        ]
+
+    async def _backup_create(args: dict[str, Any]) -> dict[str, Any]:
+        return create_backup(backup_dir)
+
+    router.mcp.register_tool(
+        MCPToolSpec("local", "decisions_record", "Record a dated decision in persistent memory", {}, RiskTier.SCOPED_WRITE, handler=_dec_record)
+    )
+    router.mcp.register_tool(
+        MCPToolSpec("local", "decisions_search", "Search past decisions with natural-language time windows", {}, RiskTier.READ_ONLY, handler=_dec_search)
+    )
+    router.mcp.register_tool(
+        MCPToolSpec("local", "backup_create", "Create a local redacted backup excluding vault secrets", {}, RiskTier.SCOPED_WRITE, handler=_backup_create)
+    )
+
+
 def bootstrap_runtime(
     settings: SpriteSettings | None = None,
     *,
@@ -404,12 +452,33 @@ def bootstrap_runtime(
             ),
         )
 
+    def _get_cf_token() -> str | None:
+        return vault.get_secret("CLOUDFLARE_API_TOKEN") if vault.cloudflare_base_url() else None
+
+    router.registries.models.register(
+        "cloudflare",
+        OpenAICompatAdapter(
+            "",
+            CLOUDFLARE_DEFAULT_MODEL,
+            api_key_env="CLOUDFLARE_API_TOKEN",
+            key_provider=_get_cf_token,
+            base_url_provider=vault.cloudflare_base_url,
+        ),
+    )
+
     repo_updater = RepoUpdater(
         vendor_root=root / "13_vendor_reference",
         skills_root=skills_dir,
         manifest_path=data_dir / "ingested_repos.json",
     )
     engines_dir = db_path.parent if db_path else data_dir
+    job_queue = JobQueue(db_path or (data_dir / "sprite_memory.db"))
+    bots = BotRegistry(state_path=engines_dir / "bot_stats.json")
+
+    async def _cancel_jobs() -> None:
+        job_queue.cancel_active("kill_switch")
+
+    router.add_kill_callback(_cancel_jobs)
     repo_index = RepoKnowledgeIndex(root / "13_vendor_reference", engines_dir / "repo_fts_index.db")
     engines = RepoEngineRegistry(
         vendor_root=root / "13_vendor_reference",
@@ -434,6 +503,7 @@ def bootstrap_runtime(
     )
     _sync_live_repo_fact(memory, repo_updater, skill_loader)
     _register_core_tools(router, memory, data_dir / "notes", engines=engines, self_dev=self_dev, vault=vault, vision_dir=engines_dir / "vision", gestures=gestures, twring=twring, self_heal=self_heal)
+    _register_v2_tools(router, memory, engines_dir)
     brain = SpriteBrain(
         router,
         memory,
@@ -444,6 +514,8 @@ def bootstrap_runtime(
         engines=engines,
         self_dev=self_dev,
         self_heal=self_heal,
+        job_queue=job_queue,
+        bots=bots,
         repo_mode="all",
         max_active_skills=8,
         num_ctx=2048,
@@ -463,6 +535,8 @@ def bootstrap_runtime(
         twring=twring,
         self_dev=self_dev,
         self_heal=self_heal,
+        job_queue=job_queue,
+        bots=bots,
         data_dir=data_dir,
         skills_dir=skills_dir,
         hud_dist_dir=hud_dist_dir,

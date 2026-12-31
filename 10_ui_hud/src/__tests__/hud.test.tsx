@@ -1,25 +1,102 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App, MODEL_LABELS } from "../App";
+import { BotsJobsRail, resolveBotIcon } from "../components/BotsJobsRail";
 import { ControlDrawer } from "../components/ControlDrawer";
+import { GlassFrame } from "../components/GlassFrame";
 import { ApprovalModal } from "../hitl/ApprovalModal";
 import { KillSwitchBar } from "../hitl/KillSwitchBar";
+import { isStopPhrase, useVoiceControls } from "../hooks/useVoiceControls";
 import { OrbCanvas } from "../orb/OrbCanvas";
+import { KeysThemePanel } from "../panels/KeysThemePanel";
 import { RepoEnginesPanel } from "../panels/RepoEnginesPanel";
 import { RepoUpdatePanel } from "../panels/RepoUpdatePanel";
 import { SelfDevPanel } from "../panels/SelfDevPanel";
 import { AuditTimeline } from "../timeline/AuditTimeline";
-import { MemoryInspector } from "../timeline/MemoryInspector";
+import { MemoryInspector, formatDateBadge } from "../timeline/MemoryInspector";
 import { SkillDrawer } from "../timeline/SkillDrawer";
 
+function makeBaseDrawerProps() {
+  return {
+    open: true,
+    activeTab: "selfheal" as const,
+    onSelectTab: vi.fn(),
+    onClose: vi.fn(),
+    engines: [],
+    engineSummary: null,
+    engineMsg: "",
+    onToggleEngine: vi.fn(),
+    onProbeEngine: vi.fn(),
+    onSearchEngineFiles: vi.fn(),
+    selfDevFiles: [],
+    selfDevDraft: null,
+    selfDevHistory: [],
+    selfDevBusy: false,
+    selfDevMsg: "",
+    onSelfDevDraft: vi.fn(),
+    onSelfDevApply: vi.fn(),
+    onSelfDevDiscard: vi.fn(),
+    onSelfDevRollback: vi.fn(),
+    skills: [],
+    facts: [],
+    repos: [],
+    repoBusy: false,
+    repoMsg: "",
+    repoMode: "all" as const,
+    maxActiveSkills: 8,
+    numCtx: 2048,
+    pinnedRepos: [],
+    onIngestRepo: vi.fn(),
+    onUpdateAllRepos: vi.fn(),
+    onChangeRepoMode: vi.fn(),
+    onChangeMaxSkills: vi.fn(),
+    onChangeNumCtx: vi.fn(),
+    onTogglePin: vi.fn(),
+    selfHealStatus: null,
+    selfHealBusy: false,
+    selfHealMsg: "",
+    onUpdateSelfHealConfig: vi.fn(),
+    onRunSelfHealDiagnose: vi.fn(),
+    apiKeys: [],
+    theme: "spiderman" as const,
+    onThemeChange: vi.fn(),
+    onSaveKey: vi.fn(),
+    onDeleteKey: vi.fn(),
+    audit: [],
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("Sprite HUD components", () => {
-  it("renders all 5 orb states with fallback when WebGL is absent", () => {
+  it("renders all 5 orb states with fallback when WebGL is absent and supports theme + audioLevel", () => {
     const states = ["IDLE", "LISTENING", "THINKING", "SPEAKING", "EXECUTING"] as const;
     for (const s of states) {
-      const { unmount } = render(<OrbCanvas state={s} activity="COGNITION" />);
-      expect(screen.getByTestId("orb-container")).toHaveAttribute("data-orb-state", s);
+      const { unmount } = render(<OrbCanvas state={s} activity="COGNITION" theme="stark" audioLevel={0.6} />);
+      const el = screen.getByTestId("orb-container");
+      expect(el).toHaveAttribute("data-orb-state", s);
+      expect(el).toHaveAttribute("data-theme-palette", "stark");
+      expect(el).toHaveAttribute("data-audio-level", "0.60");
       expect(screen.getByText(s)).toBeInTheDocument();
       unmount();
     }
+    const { unmount } = render(<OrbCanvas state="IDLE" theme="obsidian" audioLevel={2.5} />);
+    expect(screen.getByTestId("orb-container")).toHaveAttribute("data-theme-palette", "obsidian");
+    expect(screen.getByTestId("orb-container")).toHaveAttribute("data-audio-level", "1.00");
+    unmount();
+  });
+
+  it("renders GlassFrame with theme and fullscreen attributes", () => {
+    render(
+      <GlassFrame theme="stark" isFullscreen={true}>
+        <div>HUD Content</div>
+      </GlassFrame>,
+    );
+    const root = screen.getByText("HUD Content").parentElement;
+    expect(root).toHaveAttribute("data-theme", "stark");
+    expect(root).toHaveAttribute("data-fullscreen", "true");
   });
 
   it("renders HITL approval modal and invokes approve/reject callbacks", () => {
@@ -89,6 +166,344 @@ describe("Sprite HUD components", () => {
     expect(screen.getByText("tool_completed")).toBeInTheDocument();
     expect(screen.getByText("tdd-guide")).toBeInTheDocument();
     expect(screen.getByText("RTX 3050 6GB")).toBeInTheDocument();
+  });
+
+  it("supports MemoryInspector Decisions & Timeline tabs, date badges, live search, and Log Decision form", () => {
+    const onSearchDecisions = vi.fn();
+    const onLogDecision = vi.fn();
+    const onRefreshEpisodes = vi.fn();
+    const todayIso = new Date().toISOString();
+    const fourDaysAgo = new Date(Date.now() - 4 * 86_400_000).toISOString();
+
+    expect(formatDateBadge(todayIso)).toBe("Today");
+    expect(formatDateBadge(fourDaysAgo)).toBe("Last week");
+    expect(formatDateBadge("2025-01-15T00:00:00Z")).toBe("2025-01-15");
+
+    render(
+      <MemoryInspector
+        facts={[{ id: "f1", category: "hw", key: "ram", value: "16GB", source_trust: "user" }]}
+        decisions={[
+          { id: "d1", topic: "Cloud Routing", decision: "Use Cloudflare optional", rationale: "Free tier", created_at: todayIso },
+          { id: "d2", topic: "Queue Guard", decision: "Concurrency 1", created_at: fourDaysAgo },
+        ]}
+        episodes={[
+          { id: "ep1", bot_name: "guard", summary: "Health check clean", created_at: todayIso },
+        ]}
+        onSearchDecisions={onSearchDecisions}
+        onLogDecision={onLogDecision}
+        onRefreshEpisodes={onRefreshEpisodes}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Decisions" }));
+    expect(onSearchDecisions).toHaveBeenCalledWith("");
+    expect(screen.getByText("Cloud Routing")).toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.getByText("Last week")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search Memory"), { target: { value: "Cloud" } });
+    expect(onSearchDecisions).toHaveBeenCalledWith("Cloud");
+    expect(screen.queryByText("Queue Guard")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Log Decision" }));
+    fireEvent.change(screen.getByLabelText("Decision Topic"), { target: { value: "Theme" } });
+    fireEvent.change(screen.getByLabelText("Decision Text"), { target: { value: "Use Stark Arc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Decision" }));
+    expect(onLogDecision).toHaveBeenCalledWith({
+      topic: "Theme",
+      decision: "Use Stark Arc",
+      rationale: undefined,
+      tags: undefined,
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Timeline" }));
+    expect(onRefreshEpisodes).toHaveBeenCalledWith(7);
+    expect(screen.queryByText("Health check clean")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search Memory"), { target: { value: "" } });
+    expect(screen.getByText("Health check clean")).toBeInTheDocument();
+  });
+
+  it("renders Cloudflare OFF-LAPTOP CLOUD notice and Local Backup control in KeysThemePanel", () => {
+    const onCreateBackup = vi.fn();
+    render(
+      <KeysThemePanel
+        keys={[
+          {
+            key_name: "CLOUDFLARE_ACCOUNT_ID",
+            provider: "cloudflare",
+            label: "Cloudflare Account ID",
+            default_model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            configured: false,
+            source: "unset",
+            hint: "",
+          },
+          {
+            key_name: "CLOUDFLARE_API_TOKEN",
+            provider: "cloudflare",
+            label: "Cloudflare API Token",
+            default_model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            configured: true,
+            source: "dpapi_vault",
+            hint: "...9999",
+            privacy_note: "Off-laptop cloud · 10k free Neurons/day",
+          },
+        ]}
+        theme="stark"
+        activeModel="cloud:cloudflare"
+        lastBackup={{
+          ok: true,
+          backup_path: "C:\\SpriteAssistant\\data\\backups\\snap-1.zip",
+          bytes: 20480,
+          excluded: ["vault/*.dpapi"],
+        }}
+        onThemeChange={vi.fn()}
+        onSaveKey={vi.fn()}
+        onDeleteKey={vi.fn()}
+        onCreateBackup={onCreateBackup}
+      />,
+    );
+
+    expect(screen.getByTestId("off-laptop-notice")).toHaveTextContent(/OFF-LAPTOP CLOUD/i);
+    expect(screen.getByTestId("off-laptop-notice")).toHaveTextContent(/10k free Neurons\/day/i);
+    expect(screen.getByText("Cloudflare Account ID (Off-Laptop)")).toBeInTheDocument();
+    expect(screen.getByText("Cloudflare API Token (Off-Laptop)")).toBeInTheDocument();
+    expect(screen.getByText(/snap-1\.zip/i)).toBeInTheDocument();
+    expect(screen.getByText(/Saved \(20 KB\) · excludes vault secrets/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Local Backup" }));
+    expect(onCreateBackup).toHaveBeenCalledTimes(1);
+    expect(MODEL_LABELS["cloud:cloudflare"]).toBe("Cloud · Cloudflare AI (Off-Laptop)");
+  });
+
+  it("renders BotsJobsRail with active job progress, Cancel button, and 7 quick-select bot chips", () => {
+    const onSelectBot = vi.fn();
+    const onCancelJob = vi.fn();
+    render(
+      <BotsJobsRail
+        bots={[]}
+        jobs={[
+          {
+            job_id: "job-1",
+            title: "Scaffold Weather App",
+            goal: "Create UI",
+            bot_id: "coder",
+            status: "EXECUTING",
+            step: "Writing files",
+          },
+        ]}
+        activeJobId="job-1"
+        onSelectBot={onSelectBot}
+        onOpenJobs={vi.fn()}
+        onCancelJob={onCancelJob}
+        onResumeJob={vi.fn()}
+      />,
+    );
+
+    expect(resolveBotIcon("compass")).toBe("◈");
+    expect(resolveBotIcon("code")).toBe("⟨⟩");
+    expect(resolveBotIcon("search")).toBe("◎");
+    expect(resolveBotIcon("message")).toBe("✉");
+    expect(resolveBotIcon("brain")).toBe("◇");
+    expect(resolveBotIcon("shield")).toBe("⬡");
+    expect(resolveBotIcon("sparkles")).toBe("✦");
+    expect(resolveBotIcon("unknown_icon")).toBe("◈");
+    expect(resolveBotIcon("★")).toBe("★");
+
+    expect(screen.getByText("Scaffold Weather App")).toBeInTheDocument();
+    expect(screen.getByText("EXECUTING")).toBeInTheDocument();
+    expect(screen.getByText("Writing files")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Quick-Select Bots" }).querySelectorAll("button")).toHaveLength(7);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancelJob).toHaveBeenCalledWith("job-1");
+    fireEvent.click(screen.getByRole("button", { name: /Research/i }));
+    expect(onSelectBot).toHaveBeenCalledWith("research");
+  });
+
+  it("renders ControlDrawer Bots and Jobs tabs and invokes run/enqueue/cancel/resume", () => {
+    const onRunBot = vi.fn();
+    const onCreateJob = vi.fn();
+    const onCancelJob = vi.fn();
+    const onResumeJob = vi.fn();
+    const base = makeBaseDrawerProps();
+
+    const { rerender } = render(
+      <ControlDrawer
+        {...base}
+        activeTab="bots"
+        bots={[
+          {
+            bot_id: "research",
+            name: "Research Bot",
+            description: "FTS5 search",
+            allowed_tools: ["engine_repo_search"],
+            requires_confirm: false,
+            memory_scope: "research",
+            runs_count: 2,
+          },
+        ]}
+        onRunBot={onRunBot}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: /Bots/i })).toHaveAttribute("aria-selected", "true");
+    fireEvent.change(screen.getByPlaceholderText("Task for Research Bot..."), { target: { value: "find vad" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(onRunBot).toHaveBeenCalledWith("research", "find vad");
+
+    rerender(
+      <ControlDrawer
+        {...base}
+        activeTab="jobs"
+        jobs={[
+          {
+            job_id: "j-paused",
+            title: "Paused Job",
+            goal: "Verify recovery",
+            bot_id: "guard",
+            status: "PAUSED",
+          },
+        ]}
+        onCreateJob={onCreateJob}
+        onCancelJob={onCancelJob}
+        onResumeJob={onResumeJob}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Job title"), { target: { value: "Audit" } });
+    fireEvent.change(screen.getByPlaceholderText("Goal description..."), { target: { value: "Check health" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enqueue" }));
+    expect(onCreateJob).toHaveBeenCalledWith({ title: "Audit", goal: "Check health", bot_id: "planner" });
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(onResumeJob).toHaveBeenCalledWith("j-paused");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancelJob).toHaveBeenCalledWith("j-paused");
+  });
+
+  it("matches broadened voice stop phrases cleanly without false positives", () => {
+    for (const phrase of [
+      "stop",
+      "Wait",
+      "okay hold on please",
+      "quiet",
+      "enough!",
+      "stop talking",
+      "sprite stop",
+      "ruko",
+      "bas",
+      "aapu",
+    ]) {
+      expect(isStopPhrase(phrase)).toBe(true);
+    }
+    for (const phrase of ["nonstop music", "play basketball", "tell me about waiters"]) {
+      expect(isStopPhrase(phrase)).toBe(false);
+    }
+  });
+
+  it("enforces single-owner SpeechRecognition and triggers onInterruptChat on stop phrase", () => {
+    const instances: Array<{
+      started: boolean;
+      stopped: boolean;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: ((ev: { error: string }) => void) | null;
+      onend: (() => void) | null;
+    }> = [];
+    class FakeSpeechRec {
+      continuous = false;
+      interimResults = false;
+      lang = "en-IN";
+      started = false;
+      stopped = false;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null = null;
+      onerror: ((ev: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() {
+        instances.push(this);
+      }
+      start() {
+        this.started = true;
+      }
+      stop() {
+        this.stopped = true;
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: FakeSpeechRec, configurable: true });
+
+    const onInterruptChat = vi.fn();
+    const inFlightRef = { current: false };
+    const { result } = renderHook(() =>
+      useVoiceControls({
+        connected: true,
+        voicePreset: "neerja_aoede",
+        tokenRef: { current: "tok" },
+        inFlightRef,
+        onSetOrbState: vi.fn(),
+        onSetTheme: vi.fn(),
+        onSetVoicePreset: vi.fn(),
+        onTranscriptCommand: vi.fn(),
+        onInterruptChat,
+        appendTurn: vi.fn(),
+        mergeDuplexTranscript: vi.fn(),
+        pushAudit: vi.fn(),
+      }),
+    );
+
+    act(() => {
+      result.current.toggleMic("live");
+    });
+    expect(instances).toHaveLength(1);
+    inFlightRef.current = true;
+    act(() => {
+      instances[0].onresult?.({ results: [[{ transcript: "ruko" }]] });
+    });
+    expect(onInterruptChat).toHaveBeenCalledTimes(1);
+    expect(result.current.audioLevel).toBe(0);
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+  });
+
+  it("toggles Full-Screen and aborts in-flight /api/v1/chat via Stop button", async () => {
+    const reqFs = vi.fn().mockImplementation(async () => {
+      Object.defineProperty(document, "fullscreenElement", { value: document.documentElement, configurable: true });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    const exitFs = vi.fn().mockImplementation(async () => {
+      Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    Object.defineProperty(document.documentElement, "requestFullscreen", { value: reqFs, configurable: true });
+    Object.defineProperty(document, "exitFullscreen", { value: exitFs, configurable: true });
+    Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+
+    let capturedSignal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/v1/session") return new Response(JSON.stringify({ token: "test-tok" }), { status: 200 });
+        if (url === "/api/v1/health") return new Response(JSON.stringify({ ok: true, ollama_ok: true, online: false, active_model: "qwen3.5:2b" }), { status: 200 });
+        if (url === "/api/v1/chat") {
+          capturedSignal = init?.signal ?? undefined;
+          return await new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+          });
+        }
+        return new Response(JSON.stringify({}), { status: 404 });
+      }),
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Enter Full-Screen" }));
+    await waitFor(() => expect(reqFs).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Exit Full-Screen" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Exit Full-Screen" }));
+    await waitFor(() => expect(exitFs).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByPlaceholderText("Ask Sprite anything..."), { target: { value: "long task" } });
+    fireEvent.click(screen.getByRole("button", { name: "➤" }));
+    const stopBtn = await screen.findByRole("button", { name: "Stop" });
+    expect(capturedSignal?.aborted).toBe(false);
+    fireEvent.click(stopBtn);
+    await waitFor(() => expect(capturedSignal?.aborted).toBe(true));
+
+    vi.unstubAllGlobals();
   });
 
   it("renders adjustable RepoUpdatePanel controls and invokes callbacks", () => {
@@ -232,45 +647,11 @@ describe("Sprite HUD components", () => {
   });
 
   it("renders ControlDrawer Self-Heal tab, toggles auto_apply_code_patches, and triggers diagnose", () => {
-    const onSelectTab = vi.fn();
     const onUpdateSelfHealConfig = vi.fn();
     const onRunSelfHealDiagnose = vi.fn();
     render(
       <ControlDrawer
-        open={true}
-        activeTab="selfheal"
-        onSelectTab={onSelectTab}
-        onClose={vi.fn()}
-        engines={[]}
-        engineSummary={null}
-        engineMsg=""
-        onToggleEngine={vi.fn()}
-        onProbeEngine={vi.fn()}
-        onSearchEngineFiles={vi.fn()}
-        selfDevFiles={[]}
-        selfDevDraft={null}
-        selfDevHistory={[]}
-        selfDevBusy={false}
-        selfDevMsg=""
-        onSelfDevDraft={vi.fn()}
-        onSelfDevApply={vi.fn()}
-        onSelfDevDiscard={vi.fn()}
-        onSelfDevRollback={vi.fn()}
-        skills={[]}
-        facts={[]}
-        repos={[]}
-        repoBusy={false}
-        repoMsg=""
-        repoMode="all"
-        maxActiveSkills={8}
-        numCtx={2048}
-        pinnedRepos={[]}
-        onIngestRepo={vi.fn()}
-        onUpdateAllRepos={vi.fn()}
-        onChangeRepoMode={vi.fn()}
-        onChangeMaxSkills={vi.fn()}
-        onChangeNumCtx={vi.fn()}
-        onTogglePin={vi.fn()}
+        {...makeBaseDrawerProps()}
         selfHealStatus={{
           ok: true,
           auto_runtime_heal: true,
@@ -283,16 +664,8 @@ describe("Sprite HUD components", () => {
           incidents_logged: 4,
           recent: [{ kind: "ollama_restart", status: "ok", reason: "Recovered GPU-0" }],
         }}
-        selfHealBusy={false}
-        selfHealMsg=""
         onUpdateSelfHealConfig={onUpdateSelfHealConfig}
         onRunSelfHealDiagnose={onRunSelfHealDiagnose}
-        apiKeys={[]}
-        theme="spiderman"
-        onThemeChange={vi.fn()}
-        onSaveKey={vi.fn()}
-        onDeleteKey={vi.fn()}
-        audit={[]}
       />,
     );
 

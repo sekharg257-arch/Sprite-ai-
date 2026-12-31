@@ -19,6 +19,8 @@ from sprite_core.policy import redact_secrets
 from sprite_core.realtime_voice import bridge_realtime_session
 from sprite_core.router import SpriteRouter
 from sprite_core.system_tools import check_internet, get_system_telemetry, scan_installed_apps
+from sprite_core.v2_routes import register_v2_routes
+from sprite_core.vault import build_cloudflare_base_url
 from sprite_core.voice_tts import VOICE_MAP, VOICE_PRESETS, neural_tts_available, synthesize_mp3
 from sprite_models.ollama_adapter import OllamaAdapter
 
@@ -442,6 +444,8 @@ def create_app(
         if rt is None:
             raise HTTPException(status_code=503, detail="Vault unavailable")
         try:
+            if req.key_name.strip().upper() == "CLOUDFLARE_ACCOUNT_ID":
+                build_cloudflare_base_url(req.value)
             saved = rt.vault.set_secret(req.key_name, req.value)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -716,6 +720,8 @@ def create_app(
             voice=voice,
             tool_executor=_realtime_tool_exec,
         )
+
+    register_v2_routes(app, rt, require_auth)
 
     # Serve built Spider-Protocol Orb HUD directly on 127.0.0.1:8000 when dist/ exists
     if rt is not None and (rt.hud_dist_dir / "index.html").is_file():

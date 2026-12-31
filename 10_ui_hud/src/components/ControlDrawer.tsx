@@ -1,4 +1,5 @@
 import type { SelfHealConfigPatch, SelfHealStatus, useCoreConnection } from "../hooks/useCoreConnection";
+import { BotsPanel, JobsPanel } from "../panels/BotsJobsPanel";
 import { type ApiKeyStatus, type HudTheme, KeysThemePanel } from "../panels/KeysThemePanel";
 import { type EngineSummary, type RepoEngineItem, RepoEnginesPanel } from "../panels/RepoEnginesPanel";
 import { type IngestedRepo, type RepoUsageMode, RepoUpdatePanel } from "../panels/RepoUpdatePanel";
@@ -6,9 +7,29 @@ import { type SelfDevDraft, SelfDevPanel, type SelfDevRecord } from "../panels/S
 import { AuditTimeline } from "../timeline/AuditTimeline";
 import { MemoryInspector } from "../timeline/MemoryInspector";
 import { SkillDrawer } from "../timeline/SkillDrawer";
-import type { AuditEntry, MemoryFact, SkillSummary } from "../types";
+import type {
+  AgentJob,
+  AuditEntry,
+  BackupCreateResult,
+  BackupEntry,
+  BotSpecItem,
+  MemoryDecision,
+  MemoryEpisode,
+  MemoryFact,
+  SkillSummary,
+} from "../types";
 
-export type DrawerTab = "engines" | "selfdev" | "skills" | "memory" | "repos" | "selfheal" | "keys" | "audit";
+export type DrawerTab =
+  | "engines"
+  | "bots"
+  | "jobs"
+  | "selfdev"
+  | "skills"
+  | "memory"
+  | "repos"
+  | "selfheal"
+  | "keys"
+  | "audit";
 
 export interface ControlDrawerProps {
   open: boolean;
@@ -21,6 +42,18 @@ export interface ControlDrawerProps {
   onToggleEngine: (repo: string, enabled: boolean) => void;
   onProbeEngine: (repo: string) => void;
   onSearchEngineFiles: (repo: string, query: string) => void;
+  bots?: BotSpecItem[];
+  botsBusy?: boolean;
+  botsMsg?: string;
+  selectedBotId?: string | null;
+  onSelectBot?: (botId: string) => void;
+  onRunBot?: (botId: string, prompt: string) => void;
+  jobs?: AgentJob[];
+  jobsBusy?: boolean;
+  jobsMsg?: string;
+  onCreateJob?: (payload: { title: string; goal: string; bot_id: string }) => void;
+  onCancelJob?: (jobId: string) => void;
+  onResumeJob?: (jobId: string) => void;
   selfDevFiles: string[];
   selfDevDraft: SelfDevDraft | null;
   selfDevHistory: SelfDevRecord[];
@@ -32,6 +65,12 @@ export interface ControlDrawerProps {
   onSelfDevRollback: (draftId: string) => void;
   skills: SkillSummary[];
   facts: MemoryFact[];
+  decisions?: MemoryDecision[];
+  episodes?: MemoryEpisode[];
+  memoryMsg?: string;
+  onSearchDecisions?: (query: string) => void;
+  onLogDecision?: (payload: { topic: string; decision: string; rationale?: string; tags?: string }) => void;
+  onRefreshEpisodes?: (days?: number) => void;
   repos: IngestedRepo[];
   repoBusy: boolean;
   repoMsg: string;
@@ -51,6 +90,12 @@ export interface ControlDrawerProps {
   onUpdateSelfHealConfig: (patch: SelfHealConfigPatch) => void;
   onRunSelfHealDiagnose: () => void;
   apiKeys: ApiKeyStatus[];
+  activeModel?: string;
+  backups?: BackupEntry[];
+  lastBackup?: BackupCreateResult | null;
+  backupBusy?: boolean;
+  backupMsg?: string;
+  onCreateBackup?: () => void;
   theme: HudTheme;
   onThemeChange: (theme: HudTheme) => void;
   onSaveKey: (name: string, value: string) => void;
@@ -215,8 +260,13 @@ function SelfHealCard({
 export function ControlDrawer(props: ControlDrawerProps) {
   if (!props.open) return null;
 
+  const botsCount = props.bots?.length || 7;
+  const jobsCount = props.jobs?.length ?? 0;
+
   const tabs: ReadonlyArray<readonly [DrawerTab, string]> = [
     ["engines", `Engines (${props.engineSummary?.live_ready ?? 0}/${props.engines.length})`],
+    ["bots", `Bots (${botsCount})`],
+    ["jobs", `Jobs (${jobsCount})`],
     ["selfdev", "Self-Dev"],
     ["skills", `Skills (${props.skills.length})`],
     ["memory", `Memory (${props.facts.length})`],
@@ -229,11 +279,11 @@ export function ControlDrawer(props: ControlDrawerProps) {
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-sm" onClick={props.onClose}>
       <div
-        className="flex h-full w-full max-w-md flex-col gap-3 overflow-y-auto border-l border-rose-500/30 bg-[#0b0409]/92 p-4 backdrop-blur-2xl"
+        className="hud-drawer flex h-full w-full max-w-md flex-col gap-3 overflow-y-auto p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-[0.26em] text-rose-300">Sprite Control Drawer</span>
+          <span className="hud-accent-text text-xs font-bold uppercase tracking-[0.26em]">Sprite Control Drawer</span>
           <button
             type="button"
             onClick={props.onClose}
@@ -272,6 +322,27 @@ export function ControlDrawer(props: ControlDrawerProps) {
             onSearchFiles={props.onSearchEngineFiles}
           />
         )}
+        {props.activeTab === "bots" && (
+          <BotsPanel
+            bots={props.bots ?? []}
+            busy={props.botsBusy}
+            statusMsg={props.botsMsg}
+            selectedBotId={props.selectedBotId}
+            onSelectBot={props.onSelectBot}
+            onRunBot={props.onRunBot}
+          />
+        )}
+        {props.activeTab === "jobs" && (
+          <JobsPanel
+            jobs={props.jobs ?? []}
+            bots={props.bots ?? []}
+            busy={props.jobsBusy}
+            statusMsg={props.jobsMsg}
+            onCreateJob={props.onCreateJob}
+            onCancelJob={props.onCancelJob}
+            onResumeJob={props.onResumeJob}
+          />
+        )}
         {props.activeTab === "selfdev" && (
           <SelfDevPanel
             files={props.selfDevFiles}
@@ -286,7 +357,17 @@ export function ControlDrawer(props: ControlDrawerProps) {
           />
         )}
         {props.activeTab === "skills" && <SkillDrawer skills={props.skills} />}
-        {props.activeTab === "memory" && <MemoryInspector facts={props.facts} />}
+        {props.activeTab === "memory" && (
+          <MemoryInspector
+            facts={props.facts}
+            decisions={props.decisions}
+            episodes={props.episodes}
+            memoryMsg={props.memoryMsg}
+            onSearchDecisions={props.onSearchDecisions}
+            onLogDecision={props.onLogDecision}
+            onRefreshEpisodes={props.onRefreshEpisodes}
+          />
+        )}
         {props.activeTab === "repos" && (
           <RepoUpdatePanel
             repos={props.repos}
@@ -317,9 +398,15 @@ export function ControlDrawer(props: ControlDrawerProps) {
           <KeysThemePanel
             keys={props.apiKeys}
             theme={props.theme}
+            activeModel={props.activeModel}
+            backups={props.backups}
+            lastBackup={props.lastBackup}
+            backupBusy={props.backupBusy}
+            backupMsg={props.backupMsg}
             onThemeChange={props.onThemeChange}
             onSaveKey={props.onSaveKey}
             onDeleteKey={props.onDeleteKey}
+            onCreateBackup={props.onCreateBackup}
           />
         )}
         {props.activeTab === "audit" && <AuditTimeline entries={props.audit} />}
@@ -330,7 +417,14 @@ export function ControlDrawer(props: ControlDrawerProps) {
 
 export function buildDrawerProps(
   core: ReturnType<typeof useCoreConnection>,
-  state: { open: boolean; activeTab: DrawerTab; onSelectTab: (tab: DrawerTab) => void; onClose: () => void },
+  state: {
+    open: boolean;
+    activeTab: DrawerTab;
+    onSelectTab: (tab: DrawerTab) => void;
+    onClose: () => void;
+    selectedBotId?: string | null;
+    onSelectBot?: (botId: string) => void;
+  },
 ): ControlDrawerProps {
   return {
     ...state,
@@ -340,6 +434,16 @@ export function buildDrawerProps(
     onToggleEngine: (r, en) => void core.handleToggleEngine(r, en),
     onProbeEngine: (r) => void core.handleProbeEngine(r),
     onSearchEngineFiles: (r, q) => void core.handleSearchEngineFiles(r, q),
+    bots: core.bots,
+    botsBusy: core.botsBusy,
+    botsMsg: core.botsMsg,
+    onRunBot: (botId, prompt) => void core.handleRunBot(botId, prompt),
+    jobs: core.jobs,
+    jobsBusy: core.jobsBusy,
+    jobsMsg: core.jobsMsg,
+    onCreateJob: (payload) => void core.handleCreateJob(payload),
+    onCancelJob: (jobId) => void core.handleCancelJob(jobId),
+    onResumeJob: (jobId) => void core.handleResumeJob(jobId),
     selfDevFiles: core.selfDevFiles,
     selfDevDraft: core.selfDevDraft,
     selfDevHistory: core.selfDevHistory,
@@ -351,6 +455,12 @@ export function buildDrawerProps(
     onSelfDevRollback: (id) => void core.handleSelfDevRollback(id),
     skills: core.skills,
     facts: core.facts,
+    decisions: core.decisions,
+    episodes: core.episodes,
+    memoryMsg: core.memoryMsg,
+    onSearchDecisions: (q) => void core.handleSearchDecisions(q),
+    onLogDecision: (payload) => void core.handleLogDecision(payload),
+    onRefreshEpisodes: (days) => void core.handleRefreshEpisodes(days),
     repos: core.repos,
     repoBusy: core.repoBusy,
     repoMsg: core.repoMsg,
@@ -370,6 +480,12 @@ export function buildDrawerProps(
     onUpdateSelfHealConfig: (patch) => void core.handleUpdateSelfHealConfig(patch),
     onRunSelfHealDiagnose: () => void core.handleRunSelfHealDiagnose(),
     apiKeys: core.apiKeys,
+    activeModel: core.activeModel,
+    backups: core.backups,
+    lastBackup: core.lastBackup,
+    backupBusy: core.backupBusy,
+    backupMsg: core.backupMsg,
+    onCreateBackup: () => void core.handleCreateBackup(),
     theme: core.theme,
     onThemeChange: core.setTheme,
     onSaveKey: (n, v) => void core.handleSaveKey(n, v),

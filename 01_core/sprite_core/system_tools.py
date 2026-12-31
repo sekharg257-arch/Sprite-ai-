@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import difflib
 import os
+import re
 import shlex
 import shutil
 import socket
@@ -413,8 +414,60 @@ def run_readonly_terminal(cmd_key: str, *, cwd: Path | None = None) -> dict[str,
     }
 
 
+_OS_TARGET_RE = (
+    r"""(?:["']?[a-z]:[\\/]+(?:\*|["']|\s|$)|"""
+    r"""["']?[a-z]:[\\/]+(?:windows|winnt|system32|program files|users)(?:[\\/]|["']|\s|$)|"""
+    r"""\bsystem32\b)"""
+)
+
+_CATASTROPHIC_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("disk_format", re.compile(r"\bformat(?:\.com)?\s+[a-z]:|\bformat-volume\b", re.IGNORECASE)),
+    ("diskpart", re.compile(r"\bdiskpart(?:\.exe)?\b", re.IGNORECASE)),
+    ("cipher_wipe", re.compile(r"\bcipher(?:\.exe)?\s+/w\b", re.IGNORECASE)),
+    ("bcdedit", re.compile(r"\bbcdedit(?:\.exe)?\b", re.IGNORECASE)),
+    (
+        "root_recursive_delete",
+        re.compile(rf"\b(?:rd|rmdir)\s+(?:/[sq](?:\s+|(?=/)))+{_OS_TARGET_RE}", re.IGNORECASE),
+    ),
+    (
+        "root_recursive_delete",
+        re.compile(rf"\b(?:del|erase)\s+(?:/[fsq](?:\s+|(?=/)))+{_OS_TARGET_RE}", re.IGNORECASE),
+    ),
+    (
+        "root_recursive_delete",
+        re.compile(
+            rf"\b(?:remove-item|ri)\b.*-recurse.*{_OS_TARGET_RE}|"
+            rf"\b(?:remove-item|ri)\b.*{_OS_TARGET_RE}.*-recurse",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "posix_root_delete",
+        re.compile(
+            r"\brm\s+(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|-r\s+-f|-f\s+-r)"
+            r"(?:\s+--no-preserve-root)?\s+/(?:\*|\s|$|[\"'])",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def is_catastrophic_command(command_line: str) -> tuple[bool, str]:
+    """Non-overridable blocklist for OS-wiping commands (applies even with HITL approval)."""
+    normalized = re.sub(r"\s+", " ", command_line.strip())
+    if not normalized:
+        return False, ""
+    for reason, pattern in _CATASTROPHIC_PATTERNS:
+        if pattern.search(normalized):
+            return True, reason
+    return False, ""
+
+
 def run_approved_terminal(command_line: str, *, cwd: Path | None = None, timeout_s: float = 15.0) -> dict[str, Any]:
     """Executes an argv-parsed command ONLY after HITL Tier-2/3 ApprovalToken verification."""
+    blocked, reason = is_catastrophic_command(command_line)
+    if blocked:
+        return {"ok": False, "error": f"blocked_catastrophic_target:{reason}"}
     argv = shlex.split(command_line, posix=(os.name != "nt"))
     if not argv:
         return {"ok": False, "error": "empty_command"}

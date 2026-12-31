@@ -3,6 +3,7 @@ import type { ApiKeyStatus, HudTheme } from "../panels/KeysThemePanel";
 import type { EngineSummary, RepoEngineItem } from "../panels/RepoEnginesPanel";
 import type { IngestedRepo, RepoUsageMode } from "../panels/RepoUpdatePanel";
 import type { SelfDevDraft, SelfDevRecord } from "../panels/SelfDevPanel";
+import { useAgentOsData } from "./useAgentOsData";
 import type {
   ActivityTag,
   AuditEntry,
@@ -172,6 +173,22 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
     return null;
   }, []);
 
+  const authHeaders = useCallback(
+    (json = true): HeadersInit => ({
+      ...(json ? { "Content-Type": "application/json" } : {}),
+      ...(tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
+    }),
+    [],
+  );
+
+  const agentOs = useAgentOsData({
+    tokenRef,
+    ensureToken,
+    authHeaders,
+    appendTurn,
+    pushAudit,
+  });
+
   const refreshPanels = useCallback(async () => {
     const results = await Promise.allSettled([
       fetch("/api/v1/skills"),
@@ -218,10 +235,11 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
         const sh = (await shRes.json()) as SelfHealStatus;
         if (sh && typeof sh === "object") setSelfHealStatus(sh);
       }
+      void agentOs.refreshAgentOs();
     } catch {
       // Offline preview
     }
-  }, []);
+  }, [agentOs.refreshAgentOs]);
 
   const connectCore = useCallback(async () => {
     if (retryTimerRef.current !== null) {
@@ -330,14 +348,6 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
       ws?.close();
     };
   }, [pushAudit]);
-
-  const authHeaders = useCallback(
-    (json = true): HeadersInit => ({
-      ...(json ? { "Content-Type": "application/json" } : {}),
-      ...(tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
-    }),
-    [],
-  );
 
   const retryConnect = useCallback(() => {
     retryDelayRef.current = INITIAL_RETRY_MS;
@@ -765,5 +775,6 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
     handleRunSelfHealDiagnose,
     handleSaveKey,
     handleDeleteKey,
+    ...agentOs,
   };
 }

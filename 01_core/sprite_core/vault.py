@@ -4,6 +4,7 @@ import base64
 import ctypes
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +37,40 @@ ALLOWED_API_KEYS: dict[str, dict[str, str]] = {
     },
 }
 
-ALLOWED_SERVICE_KEYS: frozenset[str] = frozenset({"TWRING_TOKEN"})
+CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+CLOUDFLARE_PRIVACY_NOTE = "Off-laptop cloud · 10k free Neurons/day"
+_CF_ACCOUNT_ID_RE = re.compile(r"^(?:[a-fA-F0-9]{16,64}|[A-Za-z0-9_-]{12,64})$")
+
+SERVICE_KEY_META: dict[str, dict[str, str]] = {
+    "CLOUDFLARE_ACCOUNT_ID": {
+        "provider": "cloudflare",
+        "label": "Cloudflare Account ID",
+        "default_model": CLOUDFLARE_DEFAULT_MODEL,
+        "privacy_note": CLOUDFLARE_PRIVACY_NOTE,
+    },
+    "CLOUDFLARE_API_TOKEN": {
+        "provider": "cloudflare",
+        "label": "Cloudflare Workers AI",
+        "default_model": CLOUDFLARE_DEFAULT_MODEL,
+        "privacy_note": CLOUDFLARE_PRIVACY_NOTE,
+    },
+    "TWRING_TOKEN": {
+        "provider": "twring",
+        "label": "Twring Bridge Token",
+        "default_model": "",
+        "privacy_note": "Local bridge token",
+    },
+}
+
+ALLOWED_SERVICE_KEYS: frozenset[str] = frozenset(SERVICE_KEY_META.keys())
+
+
+def build_cloudflare_base_url(account_id: str) -> str:
+    """Validate Cloudflare Account ID and build the Workers AI OpenAI-compatible base URL."""
+    cleaned = account_id.strip()
+    if not _CF_ACCOUNT_ID_RE.fullmatch(cleaned):
+        raise ValueError("Invalid Cloudflare account ID")
+    return f"https://api.cloudflare.com/client/v4/accounts/{cleaned}/ai/v1"
 
 _DEV_PREFIX = b"DEV_ONLY:"
 
@@ -131,31 +165,48 @@ class DpapiVault:
             return True
         return False
 
+    def _entry_status(self, key: str, meta: dict[str, str]) -> dict[str, Any]:
+        vault_path = self._blob_path(key)
+        has_vault = False
+        vault_val: str | None = None
+        if vault_path.is_file():
+            try:
+                vault_val = _dpapi_unprotect(vault_path.read_bytes()).decode("utf-8").strip() or None
+                has_vault = bool(vault_val)
+            except Exception as exc:
+                _LOG.debug("vault status decrypt skipped for %s: %s", key, type(exc).__name__)
+                has_vault = False
+        env_val = os.environ.get(key, "").strip() or None
+        secret = vault_val if has_vault else env_val
+        source = "dpapi_vault" if has_vault else ("env" if env_val else "none")
+        entry: dict[str, Any] = {
+            "key_name": key,
+            "provider": meta["provider"],
+            "label": meta["label"],
+            "default_model": meta["default_model"],
+            "configured": bool(secret),
+            "source": source,
+            "hint": f"...{secret[-4:]}" if secret and len(secret) >= 4 else "",
+        }
+        if "privacy_note" in meta:
+            entry["privacy_note"] = meta["privacy_note"]
+        return entry
+
+    def cloudflare_base_url(self) -> str | None:
+        acct = self.get_secret("CLOUDFLARE_ACCOUNT_ID")
+        if not acct:
+            return None
+        try:
+            return build_cloudflare_base_url(acct)
+        except ValueError:
+            _LOG.warning("Ignoring invalid CLOUDFLARE_ACCOUNT_ID in vault/env")
+            return None
+
+    def service_status_summary(self) -> list[dict[str, Any]]:
+        return [self._entry_status(key, meta) for key, meta in SERVICE_KEY_META.items()]
+
     def status_summary(self) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        for key, meta in ALLOWED_API_KEYS.items():
-            vault_path = self._blob_path(key)
-            has_vault = False
-            vault_val: str | None = None
-            if vault_path.is_file():
-                try:
-                    vault_val = _dpapi_unprotect(vault_path.read_bytes()).decode("utf-8").strip() or None
-                    has_vault = bool(vault_val)
-                except Exception as exc:
-                    _LOG.debug("vault status decrypt skipped for %s: %s", key, type(exc).__name__)
-                    has_vault = False
-            env_val = os.environ.get(key, "").strip() or None
-            secret = vault_val if has_vault else env_val
-            source = "dpapi_vault" if has_vault else ("env" if env_val else "none")
-            items.append(
-                {
-                    "key_name": key,
-                    "provider": meta["provider"],
-                    "label": meta["label"],
-                    "default_model": meta["default_model"],
-                    "configured": bool(secret),
-                    "source": source,
-                    "hint": f"...{secret[-4:]}" if secret and len(secret) >= 4 else "",
-                }
-            )
+        items = [self._entry_status(key, meta) for key, meta in ALLOWED_API_KEYS.items()]
+        for key in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"):
+            items.append(self._entry_status(key, SERVICE_KEY_META[key]))
         return items

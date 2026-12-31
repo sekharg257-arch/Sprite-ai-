@@ -40,8 +40,15 @@ from sprite_core.voice_tts import VOICE_PRESETS, resolve_voice_preset
 from sprite_memory.store import ThreeTierMemory
 from sprite_skills.loader import ProgressiveSkillLoader
 
-_CLOUD_PRIORITY = ("gemini", "nvidia_nim", "openai", "openrouter")
+_CLOUD_PRIORITY = ("gemini", "nvidia_nim", "cloudflare", "openai", "openrouter")
 _ROUTING_MODES = frozenset({"offline", "hybrid", "cloud"})
+
+
+class _BotToolDeniedError(PermissionError):
+    def __init__(self, bot_id: str, tool_name: str) -> None:
+        self.bot_id = bot_id
+        self.tool_name = tool_name
+        super().__init__(f"tool_not_allowed_for_bot:{bot_id}:{tool_name}")
 
 __all__ = ["ALLOWED_NUM_CTX", "ALLOWED_REPO_MODES", "JARVIS_SYSTEM_PROMPT", "SpriteBrain", "_CTX_BUDGETS", "safe_calculate"]
 
@@ -61,6 +68,8 @@ class SpriteBrain:
         engines: Any | None = None,
         self_dev: Any | None = None,
         self_heal: Any | None = None,
+        job_queue: Any | None = None,
+        bots: Any | None = None,
         repo_mode: str = "all",
         max_active_skills: int = 8,
         num_ctx: int = 2048,
@@ -77,6 +86,8 @@ class SpriteBrain:
         self.engines = engines
         self.self_dev = self_dev
         self.self_heal = self_heal
+        self.job_queue = job_queue
+        self.bots = bots
         self.repo_mode = repo_mode if repo_mode in ALLOWED_REPO_MODES else "all"
         self.max_active_skills = max(1, min(64, int(max_active_skills)))
         self.num_ctx = num_ctx if num_ctx in ALLOWED_NUM_CTX else 2048
@@ -85,6 +96,8 @@ class SpriteBrain:
         self.settings_path = settings_path
         self._pending_slot: dict[str, str] | None = None
         self._last_whatsapp_contact = ""
+        self._active_bot_id: str | None = None
+        self._job_runner_task: asyncio.Task[Any] | None = None
         self._turn_lock: asyncio.Lock | None = None
         self._turn_lock_loop_id: int | None = None
         self._load_persisted_settings()
@@ -104,7 +117,7 @@ class SpriteBrain:
         if self.settings_path is None or not self.settings_path.is_file():
             return
         try:
-            data = json.loads(self.settings_path.read_text(encoding="utf-8"))
+            data = json.loads(self.settings_path.read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError):
             return
         if not isinstance(data, dict):
@@ -265,6 +278,9 @@ class SpriteBrain:
     async def _run_tool(
         self, server_id: str, tool_name: str, args: dict[str, Any], *, summary: str = "", source_trust: str = "user",
     ) -> dict[str, Any]:
+        if self._active_bot_id and self.bots is not None and not self.bots.can_use_tool(self._active_bot_id, tool_name):
+            self.memory.log_audit(tool_name, 0, "blocked_bot_allowlist", result=f"bot={self._active_bot_id}")
+            raise _BotToolDeniedError(self._active_bot_id, tool_name)
         prop = self.router.mcp.build_proposal(
             proposal_id=f"p-{uuid.uuid4().hex[:8]}", server_id=server_id, tool_name=tool_name,
             args=args, summary=summary or tool_name, source_trust=source_trust,
@@ -333,6 +349,10 @@ class SpriteBrain:
     ) -> tuple[str, str]:
         last_exc: Exception | None = None
         for cand_adapter, cand_name in chain:
+            is_cooling = getattr(cand_adapter, "is_cooling", None)
+            if callable(is_cooling) and is_cooling():
+                last_exc = RuntimeError(f"provider_cooling_429:{cand_name}")
+                continue
             gen_kwargs: dict[str, Any] = {"model": ollama_model, "num_ctx": self.num_ctx} if cand_name == "ollama" else {}
             try:
                 return str(await cand_adapter.generate(messages, **gen_kwargs)), cand_name
@@ -387,6 +407,85 @@ class SpriteBrain:
         except Exception as exc:
             return await self._handle_turn_error(exc, chain, messages, ollama_model)
 
+    async def run_bot(self, bot_id: str, prompt: str, *, enqueue: bool = False) -> dict[str, Any]:
+        """Run or enqueue a single scoped bot turn enforcing least-privilege tool allowlists."""
+        if self.bots is None:
+            raise RuntimeError("bots_registry_unavailable")
+        spec = self.bots.get(bot_id)
+        if spec is None:
+            raise KeyError(f"unknown_bot:{bot_id}")
+        clean = prompt.strip()
+        if not clean:
+            raise ValueError("prompt_required")
+        if enqueue and self.job_queue is not None:
+            job = self.job_queue.enqueue(title=clean[:60], goal=clean, bot_id=spec.bot_id)
+            self._ensure_job_worker()
+            return {"ok": True, "bot_id": spec.bot_id, "job": job}
+        return await self._run_bot_turn(self.bots, spec, clean)
+
+    def _ensure_job_worker(self) -> None:
+        if self.job_queue is None:
+            return
+        if self._job_runner_task is None or self._job_runner_task.done():
+            self._job_runner_task = asyncio.create_task(self._drain_job_queue())
+
+    async def _drain_job_queue(self) -> None:
+        if self.job_queue is None:
+            return
+        while await self.job_queue.run_next(self._execute_bot_job) is not None:
+            if self.router._cancel_flag.is_set():
+                break
+
+    async def _execute_bot_job(self, ctx: Any) -> dict[str, Any]:
+        from sprite_core.job_queue import JobStatus
+
+        if ctx.is_cancelled():
+            return {"status": JobStatus.CANCELLED.value, "error": "cancelled"}
+        await ctx.checkpoint(JobStatus.EXECUTING, step=f"running_{ctx.bot_id}")
+        res = await self.run_bot(ctx.bot_id, ctx.goal, enqueue=False)
+        if res.get("pending_proposal"):
+            return {
+                "status": JobStatus.WAITING_APPROVAL.value,
+                "step": "awaiting_approval",
+                "approval_proposal_id": res["pending_proposal"].get("proposal_id"),
+                "note": "Approval required before continuing",
+            }
+        if not res.get("ok"):
+            return {"status": JobStatus.FAILED.value, "step": "bot_failed", "error": str(res.get("error") or res.get("reply") or "bot_failed")}
+        reply = str(res.get("reply", "")).strip()
+        spec = self.bots.get(ctx.bot_id) if self.bots is not None else None
+        if spec is None or spec.requires_confirm or ctx.bot_id == "coder":
+            return {"status": JobStatus.WAITING_APPROVAL.value, "step": "review_output", "note": "Owner verification required before marking DONE"}
+        await ctx.checkpoint(JobStatus.VERIFYING, step="checking_output", plan_text=reply[:500])
+        if not reply:
+            return {"status": JobStatus.FAILED.value, "step": "empty_reply", "error": "empty_bot_output"}
+        check_log = f"bot={ctx.bot_id} ok=True model={res.get('model', 'unknown')} chars={len(reply)}"
+        return {"step": "verified", "verification_log": check_log, "tests_passed": True}
+
+    async def _run_bot_turn(self, bots: Any, spec: Any, clean: str) -> dict[str, Any]:
+        if self.router._cancel_flag.is_set():
+            return {"ok": False, "bot_id": spec.bot_id, "reply": "Emergency stop is active. Click Resume Core to continue."}
+        facts = self.memory.search_facts(clean, user_id="owner", limit=4)
+        base_ctx = "\n".join(f"- {f['category']}.{f['key']}: {f['value']}" for f in facts)
+        sys_prompt = bots.build_system_prompt(spec.bot_id, base_ctx)
+        chain, ollama_model = self._candidate_chain(clean), self._local_ollama_model()
+        messages = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": clean}]
+        prev_bot = self._active_bot_id
+        self._active_bot_id = spec.bot_id
+        try:
+            raw_reply, adapter_name = await self._try_generate(chain, messages, ollama_model)
+            reply = self._clean_for_voice(redact_secrets(self._extract_memories(raw_reply)))
+            model_label = f"{adapter_name}:{ollama_model}" if adapter_name == "ollama" else f"cloud:{adapter_name}"
+        except _BotToolDeniedError as exc:
+            return {"ok": False, "bot_id": spec.bot_id, "reply": f"{spec.name} cannot use tool '{exc.tool_name}'.", "error": str(exc)}
+        except Exception as exc:
+            return {"ok": False, "bot_id": spec.bot_id, "reply": f"{spec.name} error: {redact_secrets(str(exc))}", "error": redact_secrets(str(exc))}
+        finally:
+            self._active_bot_id = prev_bot
+        bots.record_run(spec.bot_id)
+        self.memory.record_episode("owner", spec.bot_id, f"{clean[:80]} -> {reply[:140]}", tags=spec.memory_scope)
+        return {"ok": True, "bot_id": spec.bot_id, "reply": reply, "pending_proposal": None, "model": model_label}
+
     async def _handle_turn_error(
         self, exc: Exception, chain: list[tuple[Any, str]], messages: list[dict[str, str]], ollama_model: str,
     ) -> dict[str, Any]:
@@ -395,6 +494,9 @@ class SpriteBrain:
             rec = await self.self_heal.recover_runtime(exc, context="brain")
             if rec.get("retry_recommended"):
                 for cand_adapter, cand_name in chain:
+                    is_cooling = getattr(cand_adapter, "is_cooling", None)
+                    if callable(is_cooling) and is_cooling():
+                        continue
                     gen_kwargs = {"model": ollama_model, "num_ctx": self.num_ctx} if cand_name == "ollama" else {}
                     try:
                         raw_reply = await cand_adapter.generate(messages, **gen_kwargs)

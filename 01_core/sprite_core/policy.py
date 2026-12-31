@@ -10,6 +10,7 @@ SECRET_PATTERNS = (
     re.compile(r"(sk-[A-Za-z0-9_-]{20,})"),
     re.compile(r"(nvapi-[A-Za-z0-9_-]{20,})"),
     re.compile(r"(ghp_[A-Za-z0-9]{20,})"),
+    re.compile(r"\b(cf[a-z]?t_[A-Za-z0-9_-]{20,})"),
     re.compile(r"(Bearer\s+[A-Za-z0-9._-]{20,})", re.IGNORECASE),
 )
 
@@ -18,11 +19,45 @@ DESTRUCTIVE_TOOL_PATTERNS = (
         r"(delete|remove|rm\s+-rf|rmdir|format|shutdown|reboot|send_email|payment|credential)",
         re.IGNORECASE,
     ),
+    re.compile(
+        r"(del\s+/[fsq]|\berase\b|rd\s+/[sq]|remove-item\b.*-recurse|\bclear-content\b"
+        r"|\bformat-volume\b|format\s+[a-z]:|\bdiskpart\b|reg\s+delete\b|cipher\s+/w"
+        r"|\bbcdedit\b|git\s+clean\s+-fd|git\s+reset\s+--hard|drop\s+table\b"
+        r"|truncate\s+table\b|\bwipe\b|\bshred\b)",
+        re.IGNORECASE,
+    ),
 )
 
 MUTATING_TOOL_PATTERNS = (
     re.compile(r"(shell|exec|click|type|write_file|submit|post|send_message)", re.IGNORECASE),
 )
+
+_MAX_ARG_SCAN_DEPTH = 8
+
+
+def _iter_arg_strings(value: Any, *, depth: int = 0) -> list[str]:
+    """Recursively collect string representations from proposal args without raising."""
+    if depth > _MAX_ARG_SCAN_DEPTH or value is None or isinstance(value, bool | int | float):
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, bytes):
+        return [value.decode("utf-8", errors="replace")]
+    if isinstance(value, dict):
+        out: list[str] = []
+        for k, v in value.items():
+            out.extend(_iter_arg_strings(k, depth=depth + 1))
+            out.extend(_iter_arg_strings(v, depth=depth + 1))
+        return out
+    if isinstance(value, list | tuple | set | frozenset):
+        items: list[str] = []
+        for item in value:
+            items.extend(_iter_arg_strings(item, depth=depth + 1))
+        return items
+    try:
+        return [str(value)]
+    except Exception:
+        return []
 
 
 def redact_secrets(text: str) -> str:
@@ -44,7 +79,8 @@ def redact_mapping(data: Any) -> Any:
 
 def effective_risk_tier(proposal: ToolProposal) -> RiskTier:
     """Escalate risk when destructive/mutating or triggered from untrusted external context."""
-    combined = f"{proposal.tool_name} {proposal.summary}"
+    parts = [proposal.tool_name, proposal.summary, *_iter_arg_strings(proposal.args)]
+    combined = " ".join(parts)
     tier = int(proposal.risk_tier)
     if any(p.search(combined) for p in DESTRUCTIVE_TOOL_PATTERNS):
         tier = max(tier, int(RiskTier.DESTRUCTIVE))

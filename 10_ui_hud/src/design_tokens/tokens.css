@@ -3,54 +3,133 @@
 :root,
 [data-theme="spiderman"] {
   --spidey-void: #070309;
-  --spidey-panel: rgba(18, 6, 16, 0.62);
-  --spidey-border: rgba(230, 36, 41, 0.42);
+  --spidey-panel: rgba(20, 7, 18, 0.56);
+  --spidey-panel-deep: rgba(14, 5, 13, 0.78);
+  --spidey-pill-bg: rgba(18, 7, 16, 0.62);
+  --spidey-border: rgba(230, 36, 41, 0.4);
+  --spidey-border-strong: rgba(251, 113, 133, 0.68);
   --spidey-accent: #e62429;
+  --spidey-accent-2: #fb7185;
   --spidey-glow-a: rgba(230, 36, 41, 0.34);
   --spidey-glow-b: rgba(10, 88, 202, 0.28);
+  --spidey-grid-line: rgba(255, 70, 80, 0.055);
+  --spidey-ring-line: rgba(255, 70, 80, 0.07);
+  --spidey-specular: rgba(255, 195, 205, 0.24);
+  --spidey-text-accent: #fda4af;
 }
 
 [data-theme="stark"] {
   --spidey-void: #020812;
-  --spidey-panel: rgba(6, 18, 36, 0.62);
-  --spidey-border: rgba(56, 189, 248, 0.34);
+  --spidey-panel: rgba(6, 20, 40, 0.56);
+  --spidey-panel-deep: rgba(4, 14, 30, 0.8);
+  --spidey-pill-bg: rgba(6, 18, 36, 0.64);
+  --spidey-border: rgba(56, 189, 248, 0.38);
+  --spidey-border-strong: rgba(251, 191, 36, 0.68);
   --spidey-accent: #38bdf8;
-  --spidey-glow-a: rgba(56, 189, 248, 0.28);
-  --spidey-glow-b: rgba(245, 158, 11, 0.14);
+  --spidey-accent-2: #f59e0b;
+  --spidey-glow-a: rgba(56, 189, 248, 0.3);
+  --spidey-glow-b: rgba(245, 158, 11, 0.16);
+  --spidey-grid-line: rgba(56, 189, 248, 0.055);
+  --spidey-ring-line: rgba(56, 189, 248, 0.075);
+  --spidey-specular: rgba(186, 230, 253, 0.28);
+  --spidey-text-accent: #7dd3fc;
 }
 
 [data-theme="obsidian"] {
   --spidey-void: #030706;
-  --spidey-panel: rgba(8, 18, 14, 0.66);
-  --spidey-border: rgba(16, 185, 129, 0.32);
+  --spidey-panel: rgba(7, 20, 16, 0.58);
+  --spidey-panel-deep: rgba(5, 14, 12, 0.82);
+  --spidey-pill-bg: rgba(8, 20, 16, 0.66);
+  --spidey-border: rgba(16, 185, 129, 0.36);
+  --spidey-border-strong: rgba(45, 212, 191, 0.64);
   --spidey-accent: #10b981;
-  --spidey-glow-a: rgba(16, 185, 129, 0.25);
-  --spidey-glow-b: rgba(34, 211, 238, 0.12);
+  --spidey-accent-2: #2dd4bf;
+  --spidey-glow-a: rgba(16, 185, 129, 0.28);
+  --spidey-glow-b: rgba(34, 211, 238, 0.14);
+  --spidey-grid-line: rgba(16, 185, 129, 0.05);
+  --spidey-ring-line: rgba(45, 212, 191, 0.065);
+  --spidey-specular: rgba(167, 243, 208, 0.24);
+  --spidey-text-accent: #6ee7b7;
 }
 
+@layer components {
 .hud-card {
-  background: var(--spidey-panel);
+  position: relative;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.01) 36%), var(--spidey-panel);
   border: 1px solid var(--spidey-border);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
   border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.54),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+    0 1px 0 var(--spidey-specular) inset;
+}
+
+.hud-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0 18px auto 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--spidey-specular), transparent);
+}
+
+.hud-drawer {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 18%), var(--spidey-panel-deep);
+  border-left: 1px solid var(--spidey-border);
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6), 1px 0 0 var(--spidey-specular) inset;
 }
 
 .glass-pill {
-  background: rgba(16, 8, 14, 0.62);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 100%), var(--spidey-pill-bg);
   border: 1px solid var(--spidey-border);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.48), 0 1px 0 var(--spidey-specular) inset;
 }
 
 .web-grid {
   background-color: var(--spidey-void);
   background-image:
-    radial-gradient(circle at 50% 46%, var(--spidey-glow-a) 0%, rgba(140, 12, 24, 0.18) 22%, transparent 54%),
-    radial-gradient(circle at 18% 82%, var(--spidey-glow-b) 0%, transparent 44%),
-    radial-gradient(circle at 86% 18%, var(--spidey-glow-b) 0%, transparent 42%),
-    repeating-conic-gradient(from 0deg at 50% 46%, rgba(255, 70, 80, 0.045) 0deg 1deg, transparent 1deg 30deg),
-    repeating-radial-gradient(circle at 50% 46%, rgba(255, 70, 80, 0.065) 0 1px, transparent 1px 58px);
+    radial-gradient(circle at 50% 46%, var(--spidey-glow-a) 0%, transparent 52%),
+    radial-gradient(circle at 16% 84%, var(--spidey-glow-b) 0%, transparent 44%),
+    radial-gradient(circle at 86% 16%, var(--spidey-glow-b) 0%, transparent 42%),
+    repeating-conic-gradient(from 0deg at 50% 46%, var(--spidey-grid-line) 0deg 1deg, transparent 1deg 30deg),
+    repeating-radial-gradient(circle at 50% 46%, var(--spidey-ring-line) 0 1px, transparent 1px 60px);
+}
+
+.hud-scanlines {
+  background-image:
+    radial-gradient(circle at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.56) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+.hud-reticle {
+  border-color: var(--spidey-border-strong);
+  box-shadow: 0 0 16px var(--spidey-glow-a);
+}
+
+.hud-accent-text {
+  color: var(--spidey-text-accent);
+}
+
+.hud-bar-fill {
+  background: linear-gradient(90deg, var(--spidey-accent), var(--spidey-accent-2));
+}
+
+.orb-stage {
+  width: clamp(236px, 34vmin, 440px);
+  height: clamp(236px, 34vmin, 440px);
+}
 }
 
 @keyframes orbit-spin {
@@ -58,17 +137,39 @@
   to { transform: rotate(360deg); }
 }
 
+@keyframes hud-pulse-soft {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
 .orb-ring-slow {
   animation: orbit-spin 34s linear infinite;
 }
 
 .orb-ring-rev {
-  animation: orbit-spin 24s linear infinite reverse;
+  animation: orbit-spin 22s linear infinite reverse;
+}
+
+.orb-ring-mid {
+  animation: orbit-spin 16s linear infinite;
+}
+
+.hud-pulse {
+  animation: hud-pulse-soft 3.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .orb-ring-slow,
-  .orb-ring-rev {
+  .orb-ring-rev,
+  .orb-ring-mid,
+  .hud-pulse {
     animation: none;
+  }
+  .hud-card,
+  .glass-pill,
+  .hud-drawer,
+  button,
+  select {
+    transition: none !important;
   }
 }

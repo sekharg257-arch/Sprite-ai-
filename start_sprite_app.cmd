@@ -24,10 +24,12 @@ if errorlevel 1 (
 )
 
 REM Launch frameless standalone Desktop Window (Edge --app mode = zero browser tabs, low RAM)
+set WIN_FLAGS=--window-size=1260,780
+if /i "%1"=="fullscreen" set WIN_FLAGS=--start-fullscreen
 if exist "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" (
-    start "" "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=http://127.0.0.1:8000 --window-size=1260,780 --disable-extensions
+    start "" "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=http://127.0.0.1:8000 %WIN_FLAGS% --disable-extensions
 ) else if exist "C:\Program Files\Microsoft\Edge\Application\msedge.exe" (
-    start "" "C:\Program Files\Microsoft\Edge\Application\msedge.exe" --app=http://127.0.0.1:8000 --window-size=1260,780 --disable-extensions
+    start "" "C:\Program Files\Microsoft\Edge\Application\msedge.exe" --app=http://127.0.0.1:8000 %WIN_FLAGS% --disable-extensions
 ) else (
     start "" "http://127.0.0.1:8000"
 )

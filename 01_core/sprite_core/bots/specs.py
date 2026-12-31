@@ -1,0 +1,126 @@
+"""The 7 approved core specialized bot specifications (zero extra LLM instances)."""
+
+from __future__ import annotations
+
+from sprite_core.bots.base import BotSpec
+
+CORE_BOT_SPECS: tuple[BotSpec, ...] = (
+    BotSpec(
+        bot_id="planner",
+        name="Planner Bot",
+        description="Turns big goals into gated step-by-step plans.",
+        icon="compass",
+        allowed_tools=(
+            "memory_recall",
+            "decisions_search",
+            "engine_repo_search",
+            "write_note",
+        ),
+        requires_confirm=False,
+        memory_scope="plan",
+        role_instruction="Break big goals into concise, gated steps with clear verification.",
+        routing_keywords=("plan", "roadmap", "break down", "step by step", "milestones"),
+    ),
+    BotSpec(
+        bot_id="coder",
+        name="Coder Bot",
+        description="Scaffolds apps, searches code, drafts SelfDevAgent patches, runs read-only checks.",
+        icon="code",
+        allowed_tools=(
+            "self_dev_search",
+            "self_dev_history",
+            "self_dev_apply_draft",
+            "self_dev_rollback",
+            "safe_terminal_read",
+            "open_app",
+        ),
+        requires_confirm=True,
+        memory_scope="code",
+        role_instruction="Inspect code, draft minimal safe patches, and verify with read-only checks.",
+        routing_keywords=("scaffold", "refactor", "patch", "bug", "pytest", "ruff", "mypy", "code"),
+    ),
+    BotSpec(
+        bot_id="research",
+        name="Research Bot",
+        description="Searches 73+ vendored repos FTS5 and public-API lists with untrusted_repo citations.",
+        icon="search",
+        allowed_tools=(
+            "engine_repo_search",
+            "engine_repo_read_file",
+            "memory_recall",
+        ),
+        requires_confirm=False,
+        memory_scope="research",
+        role_instruction="Cite vendored repo snippets strictly tagged untrusted_repo; never execute them.",
+        routing_keywords=("research", "vendored", "fts5", "citation", "public api", "repo search"),
+    ),
+    BotSpec(
+        bot_id="comms",
+        name="Comms Bot",
+        description="WhatsApp Desktop search/pick/draft/send and email compose links.",
+        icon="message",
+        allowed_tools=(
+            "whatsapp_search_desktop",
+            "whatsapp_select_result",
+            "whatsapp_send_desktop",
+            "open_url_action",
+            "memory_recall",
+        ),
+        requires_confirm=True,
+        memory_scope="comms",
+        role_instruction="Draft messages carefully and require explicit confirmation before sending.",
+        routing_keywords=("whatsapp", "message", "email", "mailto", "reply to", "send text"),
+    ),
+    BotSpec(
+        bot_id="memory",
+        name="Memory Bot",
+        description="Logs decisions, answers past decision queries, weekly digests, and backups.",
+        icon="brain",
+        allowed_tools=(
+            "memory_remember",
+            "memory_recall",
+            "decisions_record",
+            "decisions_search",
+            "backup_create",
+        ),
+        requires_confirm=False,
+        memory_scope="memory",
+        role_instruction="Record dated decisions cleanly, recall temporal history, and offer backups.",
+        routing_keywords=("what did i decide", "remember", "log decision", "weekly digest", "last week"),
+    ),
+    BotSpec(
+        bot_id="guard",
+        name="Guard Bot",
+        description="VRAM/RAM/temp watchdog, Self-Heal diagnostics, safety-lock and backup audits.",
+        icon="shield",
+        allowed_tools=(
+            "system_telemetry",
+            "self_heal_status",
+            "self_heal_run",
+            "self_heal_vision_check",
+            "engine_status",
+            "backup_create",
+        ),
+        requires_confirm=False,
+        memory_scope="guard",
+        role_instruction="Monitor VRAM/RAM/thermals, run Self-Heal checks, and audit safety locks.",
+        routing_keywords=("vram", "telemetry", "self-heal", "self heal", "watchdog", "safety lock", "backup audit"),
+    ),
+    BotSpec(
+        bot_id="creator",
+        name="Creator Bot",
+        description="Builds Shorts/Reels packs, scripts, and hashtags.",
+        icon="sparkles",
+        allowed_tools=(
+            "creator_studio_pack",
+            "write_note",
+            "open_url_action",
+        ),
+        requires_confirm=True,
+        memory_scope="creator",
+        role_instruction="Produce crisp Shorts/Reels scripts, packs, and hashtags; confirm external opens.",
+        routing_keywords=("shorts", "reels", "hashtag", "video pack", "script", "youtube"),
+    ),
+)
+
+BOT_SPECS_BY_ID: dict[str, BotSpec] = {spec.bot_id: spec for spec in CORE_BOT_SPECS}
