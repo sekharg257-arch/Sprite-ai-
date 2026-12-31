@@ -42,6 +42,7 @@ from sprite_skills.loader import ProgressiveSkillLoader
 
 _CLOUD_PRIORITY = ("gemini", "nvidia_nim", "cloudflare", "openai", "openrouter")
 _ROUTING_MODES = frozenset({"offline", "hybrid", "cloud"})
+_RISK_TO_SIDE_EFFECT = {0: "read", 1: "local_write", 2: "external_write", 3: "privileged"}
 
 
 class _BotToolDeniedError(PermissionError):
@@ -70,6 +71,7 @@ class SpriteBrain:
         self_heal: Any | None = None,
         job_queue: Any | None = None,
         bots: Any | None = None,
+        winai: Any | None = None,
         repo_mode: str = "all",
         max_active_skills: int = 8,
         num_ctx: int = 2048,
@@ -88,6 +90,7 @@ class SpriteBrain:
         self.self_heal = self_heal
         self.job_queue = job_queue
         self.bots = bots
+        self.winai = winai
         self.repo_mode = repo_mode if repo_mode in ALLOWED_REPO_MODES else "all"
         self.max_active_skills = max(1, min(64, int(max_active_skills)))
         self.num_ctx = num_ctx if num_ctx in ALLOWED_NUM_CTX else 2048
@@ -275,6 +278,41 @@ class SpriteBrain:
             chain.append((self.router.registries.models.get("ollama"), "ollama"))
         return chain
 
+    def _check_winai_sink(self, prop: ToolProposal, source_trust: str) -> str | None:
+        if self.winai is None or not getattr(self.winai, "available", False):
+            return None
+        side_effect = _RISK_TO_SIDE_EFFECT.get(int(prop.risk_tier), "privileged")
+        if side_effect not in ("external_write", "privileged"):
+            return None
+        allowed, reason = self.winai.check_sink(source_trust, side_effect, stepup_verified=False)
+        if allowed:
+            return None
+        self.winai.log_audit(
+            "brain",
+            prop.tool_name,
+            "blocked_ifc_taint",
+            taint=source_trust,
+            side_effect=side_effect,
+            details={"proposal_id": prop.proposal_id, "reason": reason},
+        )
+        return str(reason)
+
+    def _log_winai_tool_audit(self, prop: ToolProposal, source_trust: str, outcome: dict[str, Any]) -> None:
+        if self.winai is None or not getattr(self.winai, "available", False):
+            return
+        side_effect = _RISK_TO_SIDE_EFFECT.get(int(prop.risk_tier), "privileged")
+        self.winai.log_audit(
+            "brain",
+            prop.tool_name,
+            str(outcome.get("status", "unknown")),
+            taint=source_trust,
+            side_effect=side_effect,
+            details={
+                "proposal_id": prop.proposal_id,
+                "args_sha256": prop.args_sha256(),
+            },
+        )
+
     async def _run_tool(
         self, server_id: str, tool_name: str, args: dict[str, Any], *, summary: str = "", source_trust: str = "user",
     ) -> dict[str, Any]:
@@ -285,12 +323,19 @@ class SpriteBrain:
             proposal_id=f"p-{uuid.uuid4().hex[:8]}", server_id=server_id, tool_name=tool_name,
             args=args, summary=summary or tool_name, source_trust=source_trust,
         )
+        if (blocked_reason := self._check_winai_sink(prop, source_trust)) is not None:
+            self.memory.log_audit(
+                tool_name, int(prop.risk_tier), "blocked_ifc_taint",
+                proposal_id=prop.proposal_id, args_sha256=prop.args_sha256(), result=blocked_reason,
+            )
+            return {"proposal": prop, "outcome": {"ok": False, "status": "blocked_ifc_taint", "reason": blocked_reason}}
         res = await self.router.execute_proposal(prop, None)
         self.memory.log_audit(
             tool_name, int(prop.risk_tier), str(res.get("status", "unknown")),
             proposal_id=prop.proposal_id, args_sha256=prop.args_sha256(),
             result=str(res.get("result") or res.get("reason") or res.get("error") or ""),
         )
+        self._log_winai_tool_audit(prop, source_trust, res)
         return {"proposal": prop, "outcome": res}
 
     def _extract_memories(self, reply: str) -> str:

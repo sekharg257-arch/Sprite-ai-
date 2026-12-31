@@ -22,6 +22,7 @@ from sprite_core.system_tools import check_internet, get_system_telemetry, scan_
 from sprite_core.v2_routes import register_v2_routes
 from sprite_core.vault import build_cloudflare_base_url
 from sprite_core.voice_tts import VOICE_MAP, VOICE_PRESETS, neural_tts_available, synthesize_mp3
+from sprite_core.winai_routes import register_winai_routes
 from sprite_models.ollama_adapter import OllamaAdapter
 
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
@@ -722,6 +723,10 @@ def create_app(
         )
 
     register_v2_routes(app, rt, require_auth)
+    register_winai_routes(app, rt, require_auth)
+
+    if rt is not None and rt.winai.pwa_dir.is_dir():
+        app.mount("/pwa", StaticFiles(directory=str(rt.winai.pwa_dir), html=True), name="winai-pwa")
 
     # Serve built Spider-Protocol Orb HUD directly on 127.0.0.1:8000 when dist/ exists
     if rt is not None and (rt.hud_dist_dir / "index.html").is_file():

@@ -251,6 +251,9 @@ export function App() {
             ? "LISTENING LIVE · SPEAK FREELY"
             : undefined;
   const selfHealBreakers = core.selfHealStatus?.active_circuit_breakers ?? 0;
+  const zt = core.winAiStatus;
+  const zeroTrustLabel = !zt?.available ? "OFF" : zt.killed ? "KILLED" : `e${zt.kill_epoch} · ${zt.audit_chain_valid ? "OK" : "TAMPER"}`;
+  const zeroTrustTone = zt?.available && (zt.killed || !zt.audit_chain_valid) ? "text-rose-300" : "hud-accent-text";
 
   return (
     <GlassFrame theme={core.theme} isFullscreen={isFullscreen}>
@@ -394,6 +397,10 @@ export function App() {
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">SELF-DEV</span>
                   <button type="button" onClick={() => openDrawer("selfdev")} className="hud-accent-text hover:underline">Open Editor ↗</button>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">ZERO-TRUST</span>
+                  <button type="button" onClick={() => openDrawer("zerotrust")} className={`${zeroTrustTone} hover:underline`} data-testid="system-zerotrust-link">{zeroTrustLabel} ↗</button>
                 </div>
               </div>
             </div>

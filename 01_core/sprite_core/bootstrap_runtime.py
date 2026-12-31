@@ -41,6 +41,7 @@ from sprite_core.whatsapp_desktop import (
     select_whatsapp_result,
     send_whatsapp_desktop,
 )
+from sprite_core.winai_bridge import WinAiUnifiedEngine
 from sprite_memory.store import ThreeTierMemory
 from sprite_models.ollama_adapter import OllamaAdapter
 from sprite_models.openai_compat_adapter import OpenAICompatAdapter
@@ -67,6 +68,7 @@ class SpriteRuntime:
     self_heal: SelfHealEngine
     job_queue: JobQueue
     bots: BotRegistry
+    winai: WinAiUnifiedEngine
     data_dir: Path
     skills_dir: Path
     hud_dist_dir: Path
@@ -474,11 +476,17 @@ def bootstrap_runtime(
     engines_dir = db_path.parent if db_path else data_dir
     job_queue = JobQueue(db_path or (data_dir / "sprite_memory.db"))
     bots = BotRegistry(state_path=engines_dir / "bot_stats.json")
+    winai = WinAiUnifiedEngine(engines_dir, root=root, vault=vault)
 
     async def _cancel_jobs() -> None:
         job_queue.cancel_active("kill_switch")
 
+    async def _winai_kill() -> None:
+        if winai.available and not winai.is_killed():
+            winai.bump_kill("kill_switch")
+
     router.add_kill_callback(_cancel_jobs)
+    router.add_kill_callback(_winai_kill)
     repo_index = RepoKnowledgeIndex(root / "13_vendor_reference", engines_dir / "repo_fts_index.db")
     engines = RepoEngineRegistry(
         vendor_root=root / "13_vendor_reference",
@@ -516,6 +524,7 @@ def bootstrap_runtime(
         self_heal=self_heal,
         job_queue=job_queue,
         bots=bots,
+        winai=winai,
         repo_mode="all",
         max_active_skills=8,
         num_ctx=2048,
@@ -537,6 +546,7 @@ def bootstrap_runtime(
         self_heal=self_heal,
         job_queue=job_queue,
         bots=bots,
+        winai=winai,
         data_dir=data_dir,
         skills_dir=skills_dir,
         hud_dist_dir=hud_dist_dir,

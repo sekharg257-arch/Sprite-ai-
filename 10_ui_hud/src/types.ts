@@ -138,3 +138,71 @@ export interface TelemetryData {
   disk_free_gb?: number;
   online?: boolean | null;
 }
+
+export interface WinAiStatus {
+  available: boolean;
+  kill_epoch: number;
+  killed: boolean;
+  audit_chain_valid: boolean;
+  audit_count: number;
+  lease_key_id: string;
+  kg_facts_count: number;
+  rag_chunks_count: number;
+  forged_skills_count: number;
+  approved_skills_count: number;
+  quarantined_skills_count: number;
+  loop_guard_cooling: number;
+  pwa_available: boolean;
+  pwa_url: string;
+  telegram_locked: boolean;
+  telegram_configured: boolean;
+}
+
+export interface WinAiAuditEntry {
+  seq?: number;
+  actor?: string;
+  action?: string;
+  outcome?: string;
+  detail?: string;
+  reason?: string;
+  ts?: string;
+  hash?: string;
+}
+
+export interface WinAiSkill {
+  skill_id: string;
+  name?: string;
+  version?: number;
+  status: string;
+  description?: string;
+  code_sha256?: string;
+}
+
+export interface WinAiKgFact {
+  fact_id?: string;
+  subject: string;
+  predicate: string;
+  object: string;
+  valid_from?: string;
+  valid_to?: string | null;
+  recorded_from?: string;
+  source_taint?: string | number;
+}
+
+export interface WinAiRagHit {
+  chunk_id?: string;
+  text: string;
+  source?: string;
+  taint?: string | number;
+  score?: number;
+  rrf_score?: number;
+}
+
+export interface WinAiQuarantineResult {
+  ok: boolean;
+  taint: string;
+  injection_flags: string[];
+  summary: string | Record<string, unknown>;
+  blocked_sinks: string[];
+  error?: string;
+}

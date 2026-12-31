@@ -4,6 +4,7 @@ import { type ApiKeyStatus, type HudTheme, KeysThemePanel } from "../panels/Keys
 import { type EngineSummary, type RepoEngineItem, RepoEnginesPanel } from "../panels/RepoEnginesPanel";
 import { type IngestedRepo, type RepoUsageMode, RepoUpdatePanel } from "../panels/RepoUpdatePanel";
 import { type SelfDevDraft, SelfDevPanel, type SelfDevRecord } from "../panels/SelfDevPanel";
+import { WinAiSecurityPanel } from "../panels/WinAiSecurityPanel";
 import { AuditTimeline } from "../timeline/AuditTimeline";
 import { MemoryInspector } from "../timeline/MemoryInspector";
 import { SkillDrawer } from "../timeline/SkillDrawer";
@@ -17,6 +18,12 @@ import type {
   MemoryEpisode,
   MemoryFact,
   SkillSummary,
+  WinAiAuditEntry,
+  WinAiKgFact,
+  WinAiQuarantineResult,
+  WinAiRagHit,
+  WinAiSkill,
+  WinAiStatus,
 } from "../types";
 
 export type DrawerTab =
@@ -28,6 +35,7 @@ export type DrawerTab =
   | "memory"
   | "repos"
   | "selfheal"
+  | "zerotrust"
   | "keys"
   | "audit";
 
@@ -101,6 +109,21 @@ export interface ControlDrawerProps {
   onSaveKey: (name: string, value: string) => void;
   onDeleteKey: (name: string) => void;
   audit: AuditEntry[];
+  winAiStatus?: WinAiStatus | null;
+  winAiAudit?: WinAiAuditEntry[];
+  winAiAuditOk?: boolean | null;
+  winAiSkills?: WinAiSkill[];
+  winAiKgFacts?: WinAiKgFact[];
+  winAiRagHits?: WinAiRagHit[];
+  winAiQuarantine?: WinAiQuarantineResult | null;
+  winAiBusy?: boolean;
+  winAiMsg?: string;
+  onVerifyWinAiAudit?: () => void;
+  onForgeWinAiSamples?: () => void;
+  onWinAiQuarantineScan?: (sourceKind: string, text: string) => void;
+  onAddWinAiKgFact?: (payload: { subject: string; predicate: string; object: string; valid_from?: string }) => void;
+  onLookupWinAiKg?: (subject: string, validAt: string) => void;
+  onWinAiRagSearch?: (query: string) => void;
 }
 
 function SelfHealCard({
@@ -272,6 +295,7 @@ export function ControlDrawer(props: ControlDrawerProps) {
     ["memory", `Memory (${props.facts.length})`],
     ["repos", `Repos (${props.repos.length})`],
     ["selfheal", "Self-Heal"],
+    ["zerotrust", "Zero-Trust"],
     ["keys", "Keys & UI"],
     ["audit", `Audit (${props.audit.length})`],
   ];
@@ -394,6 +418,25 @@ export function ControlDrawer(props: ControlDrawerProps) {
             onDiagnose={props.onRunSelfHealDiagnose}
           />
         )}
+        {props.activeTab === "zerotrust" && (
+          <WinAiSecurityPanel
+            status={props.winAiStatus ?? null}
+            auditEntries={props.winAiAudit ?? []}
+            auditOk={props.winAiAuditOk ?? null}
+            skills={props.winAiSkills ?? []}
+            kgFacts={props.winAiKgFacts ?? []}
+            ragHits={props.winAiRagHits ?? []}
+            quarantineResult={props.winAiQuarantine ?? null}
+            busy={props.winAiBusy ?? false}
+            statusMsg={props.winAiMsg ?? ""}
+            onVerifyAudit={props.onVerifyWinAiAudit ?? (() => {})}
+            onForgeSamples={props.onForgeWinAiSamples ?? (() => {})}
+            onQuarantineScan={props.onWinAiQuarantineScan ?? (() => {})}
+            onAddKgFact={props.onAddWinAiKgFact ?? (() => {})}
+            onLookupKg={props.onLookupWinAiKg ?? (() => {})}
+            onRagSearch={props.onWinAiRagSearch ?? (() => {})}
+          />
+        )}
         {props.activeTab === "keys" && (
           <KeysThemePanel
             keys={props.apiKeys}
@@ -491,5 +534,20 @@ export function buildDrawerProps(
     onSaveKey: (n, v) => void core.handleSaveKey(n, v),
     onDeleteKey: (n) => void core.handleDeleteKey(n),
     audit: core.audit,
+    winAiStatus: core.winAiStatus,
+    winAiAudit: core.winAiAudit,
+    winAiAuditOk: core.winAiAuditOk,
+    winAiSkills: core.winAiSkills,
+    winAiKgFacts: core.winAiKgFacts,
+    winAiRagHits: core.winAiRagHits,
+    winAiQuarantine: core.winAiQuarantine,
+    winAiBusy: core.winAiBusy,
+    winAiMsg: core.winAiMsg,
+    onVerifyWinAiAudit: () => void core.handleVerifyWinAiAudit(),
+    onForgeWinAiSamples: () => void core.handleForgeSampleSkills(),
+    onWinAiQuarantineScan: (s, t) => void core.handleQuarantineScan(s, t),
+    onAddWinAiKgFact: (p) => void core.handleAddKgFact(p),
+    onLookupWinAiKg: (s, v) => void core.handleLookupKg(s, v),
+    onWinAiRagSearch: (q) => void core.handleRagSearch(q),
   };
 }

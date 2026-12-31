@@ -40,6 +40,14 @@ _CANCEL_JOB_RE = re.compile(r"^(?:cancel|stop)\s+job(?:\s+(job-[a-z0-9]+))?$", r
 _BACKUP_PHRASES = frozenset({"backup memory", "create backup", "make backup", "make a backup", "backup data"})
 _LIST_JOBS_PHRASES = frozenset({"list jobs", "show jobs", "job status", "jobs status", "active job"})
 _LIST_BOTS_PHRASES = frozenset({"list bots", "show bots", "available bots", "bots"})
+_WINAI_STATUS_PHRASES = frozenset({"zero trust status", "zero-trust status", "winai status", "security status"})
+_WINAI_AUDIT_PHRASES = frozenset({"verify audit", "check audit chain"})
+_WINAI_FORGE_PHRASES = frozenset({"forge sample skills"})
+_WINAI_PWA_PHRASES = frozenset({"open mobile pwa", "open pwa"})
+_WINAI_QUARANTINE_RE = re.compile(r"^quarantine\s*:\s*(.+)$", re.IGNORECASE | re.DOTALL)
+_WINAI_KG_ADD_RE = re.compile(r"^kg\s+remember\s+([^|]+)\|([^|]+)\|(.+)$", re.IGNORECASE)
+_WINAI_KG_AS_OF_RE = re.compile(r"^as\s+of\s+(\S+)\s+(.+)$", re.IGNORECASE)
+_WINAI_RAG_RE = re.compile(r"^hybrid\s+search\s+(.+)$", re.IGNORECASE)
 
 
 def resolve_backup_dir(memory: Any, fallback: Path | None = None) -> Path:
@@ -189,8 +197,89 @@ async def _handle_bots(brain: Any, text: str, low: str) -> dict[str, Any] | None
     }
 
 
+def _guess_quarantine_source(payload: str) -> str:
+    low = payload.lower()
+    if "from:" in low or "subject:" in low:
+        return "email"
+    if "<" in payload and ">" in payload:
+        return "web_dom"
+    return "comms"
+
+
+def _handle_winai_data(winai: Any, text: str) -> dict[str, Any] | None:
+    if m_q := _WINAI_QUARANTINE_RE.match(text):
+        payload = m_q.group(1).strip()
+        res = winai.quarantine_text(_guess_quarantine_source(payload), payload)
+        flags = ", ".join(res.get("injection_flags") or []) or "none"
+        return {
+            "reply": f"Quarantined ({res['taint']}). Flags: {flags}. Blocked sinks: {', '.join(res.get('blocked_sinks') or []) or 'none'}.",
+            "tool": "winai_quarantine",
+            "activity": ActivityTag.SENTRY,
+        }
+    if m_kg := _WINAI_KG_ADD_RE.match(text):
+        subj, pred, obj = m_kg.group(1).strip(), m_kg.group(2).strip(), m_kg.group(3).strip()
+        fact = winai.assert_kg_fact(subj, pred, obj)
+        return {
+            "reply": f"KG recorded: {fact['subject']} | {fact['predicate']} | {fact['object']}.",
+            "tool": "winai_kg_assert",
+            "activity": ActivityTag.COGNITION,
+        }
+    if m_as := _WINAI_KG_AS_OF_RE.match(text):
+        iso_ts, subj = m_as.group(1).strip(), m_as.group(2).strip(" .?!")
+        try:
+            facts = winai.query_kg_as_of(subject=subj, valid_at=iso_ts)
+        except ValueError:
+            return {"reply": f"Invalid ISO timestamp '{iso_ts}' for bi-temporal query.", "tool": "winai_kg_query"}
+        if not facts:
+            return {"reply": f"No KG facts for '{subj}' as of {iso_ts}.", "tool": "winai_kg_query"}
+        summary = "; ".join(f"{f['predicate']}={f['object']}" for f in facts[:4])
+        return {"reply": f"KG as of {iso_ts} for {subj}: {summary}.", "tool": "winai_kg_query", "activity": ActivityTag.COGNITION}
+    if m_rag := _WINAI_RAG_RE.match(text):
+        query = m_rag.group(1).strip(" .?!")
+        hits = winai.rag_search(query, limit=5)
+        if not hits:
+            return {"reply": f"No hybrid RAG hits for '{query}'.", "tool": "winai_rag_search"}
+        summary = "; ".join(f"{h['chunk']['source']}: {h['chunk']['text'][:80]}" for h in hits[:3])
+        return {"reply": f"Hybrid RRF hits ({len(hits)}): {summary}.", "tool": "winai_rag_search", "activity": ActivityTag.SEARCH}
+    return None
+
+
+def _handle_winai(brain: Any, text: str, low: str) -> dict[str, Any] | None:
+    winai = getattr(brain, "winai", None)
+    if winai is None:
+        return None
+    if low in _WINAI_PWA_PHRASES:
+        msg = "Mobile PWA ready at http://127.0.0.1:8000/pwa/ (WinAI-OS Control Plane)." if (winai.pwa_dir / "index.html").is_file() else "WinAI-OS Mobile PWA assets are unavailable."
+        return {"reply": msg, "tool": "winai_open_pwa", "activity": ActivityTag.SENTRY}
+    if not getattr(winai, "available", False):
+        return None
+    if low in _WINAI_STATUS_PHRASES:
+        st = winai.status()
+        chain = "VALID" if st["audit_chain_valid"] else "TAMPERED"
+        return {
+            "reply": (
+                f"Zero-Trust epoch {st['kill_epoch']} ({'KILLED' if st['killed'] else 'ACTIVE'}), "
+                f"audit {chain} ({st['audit_count']} entries), KG {st['kg_facts_count']} facts, "
+                f"RAG {st['rag_chunks_count']} chunks, skills {st['approved_skills_count']} approved."
+            ),
+            "tool": "winai_status",
+            "activity": ActivityTag.SENTRY,
+        }
+    if low in _WINAI_AUDIT_PHRASES:
+        ok, count, reason = winai.verify_audit()
+        state = "VALID" if ok else f"TAMPERED ({reason})"
+        return {"reply": f"Audit hash-chain is {state} across {count} entries.", "tool": "winai_verify_audit", "activity": ActivityTag.SENTRY}
+    if low in _WINAI_FORGE_PHRASES:
+        forged = winai.forge_samples(approved_by="owner")
+        names = ", ".join(str(s["skill_id"]) for s in forged)
+        return {"reply": f"Forged and approved {len(forged)} sample skill(s): {names}.", "tool": "winai_forge_samples", "activity": ActivityTag.CODE}
+    return _handle_winai_data(winai, text)
+
+
 async def handle_v2_paths(brain: Any, text: str, low: str) -> dict[str, Any] | None:
-    """Dispatch temporal decision, backup, job queue, and explicit bot fast-paths."""
+    """Dispatch temporal decision, backup, job queue, winai, and explicit bot fast-paths."""
+    if (hit := _handle_winai(brain, text, low)) is not None:
+        return hit
     if (hit := _handle_decisions(brain, text, low)) is not None:
         return hit
     if (hit := _handle_backup(brain, low)) is not None:

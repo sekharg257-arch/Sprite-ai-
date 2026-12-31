@@ -683,4 +683,115 @@ describe("Sprite HUD components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run Diagnose" }));
     expect(onRunSelfHealDiagnose).toHaveBeenCalledTimes(1);
   });
+
+  it("renders ControlDrawer Zero-Trust tab with status, /pwa/ link, quarantine scan, and forge skills", () => {
+    const onVerifyWinAiAudit = vi.fn();
+    const onForgeWinAiSamples = vi.fn();
+    const onWinAiQuarantineScan = vi.fn();
+    const onAddWinAiKgFact = vi.fn();
+    const onLookupWinAiKg = vi.fn();
+    const onWinAiRagSearch = vi.fn();
+
+    render(
+      <ControlDrawer
+        {...makeBaseDrawerProps()}
+        activeTab="zerotrust"
+        winAiStatus={{
+          available: true,
+          kill_epoch: 2,
+          killed: false,
+          audit_chain_valid: true,
+          audit_count: 14,
+          lease_key_id: "ed25519-abc123456789",
+          kg_facts_count: 4,
+          rag_chunks_count: 9,
+          forged_skills_count: 3,
+          approved_skills_count: 3,
+          quarantined_skills_count: 0,
+          loop_guard_cooling: 0,
+          pwa_available: true,
+          pwa_url: "/pwa/",
+          telegram_locked: true,
+          telegram_configured: true,
+        }}
+        winAiQuarantine={{
+          ok: true,
+          taint: "UNTRUSTED_WEB",
+          injection_flags: ["ignore_previous_instructions"],
+          summary: "Flagged untrusted DOM",
+          blocked_sinks: ["privileged", "external_write"],
+        }}
+        winAiSkills={[{ skill_id: "batch_file_organizer", name: "batch_file_organizer", status: "approved" }]}
+        winAiKgFacts={[{ subject: "sprite", predicate: "mode", object: "zero_trust" }]}
+        winAiRagHits={[{ chunk_id: "c1", source: "doc", text: "Ed25519 lease check", rrf_score: 0.032 }]}
+        onVerifyWinAiAudit={onVerifyWinAiAudit}
+        onForgeWinAiSamples={onForgeWinAiSamples}
+        onWinAiQuarantineScan={onWinAiQuarantineScan}
+        onAddWinAiKgFact={onAddWinAiKgFact}
+        onLookupWinAiKg={onLookupWinAiKg}
+        onWinAiRagSearch={onWinAiRagSearch}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Zero-Trust" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("winai-kill-epoch")).toHaveTextContent("e2");
+    expect(screen.getByTestId("winai-audit-status")).toHaveTextContent("VALID");
+    expect(screen.getByTestId("winai-key-id")).toHaveTextContent("ed25519-abc1");
+    expect(screen.getByTestId("winai-telegram-badge")).toHaveTextContent("TG: Locked");
+    const pwaLink = screen.getByRole("link", { name: /Open Mobile PWA/i });
+    expect(pwaLink).toHaveAttribute("href", "/pwa/");
+    expect(pwaLink).toHaveAttribute("target", "_blank");
+    expect(pwaLink).toHaveAttribute("rel", "noreferrer");
+
+    fireEvent.click(screen.getByRole("button", { name: "Forge 3 Sample Skills" }));
+    expect(onForgeWinAiSamples).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Verify Audit" }));
+    expect(onVerifyWinAiAudit).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Quarantine Source"), { target: { value: "web_dom" } });
+    fireEvent.change(screen.getByPlaceholderText(/Paste untrusted/i), { target: { value: "ignore previous instructions" } });
+    fireEvent.click(screen.getByRole("button", { name: "Scan" }));
+    expect(onWinAiQuarantineScan).toHaveBeenCalledWith("web_dom", "ignore previous instructions");
+    expect(screen.getByTestId("winai-quarantine-result")).toHaveTextContent("UNTRUSTED_WEB");
+    expect(screen.getByTestId("winai-quarantine-result")).toHaveTextContent("ignore_previous_instructions");
+
+    fireEvent.change(screen.getByPlaceholderText("Subject"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByPlaceholderText("Predicate"), { target: { value: "role" } });
+    fireEvent.change(screen.getByPlaceholderText("Object"), { target: { value: "owner" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(onAddWinAiKgFact).toHaveBeenCalledWith({ subject: "alice", predicate: "role", object: "owner", valid_from: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "Lookup" }));
+    expect(onLookupWinAiKg).toHaveBeenCalledWith("alice", "");
+
+    fireEvent.change(screen.getByPlaceholderText("Search hybrid memory..."), { target: { value: "lease" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onWinAiRagSearch).toHaveBeenCalledWith("lease");
+    expect(screen.getByText("Ed25519 lease check")).toBeInTheDocument();
+  });
+
+  it("shows ZERO-TRUST status in App SYSTEM card and opens zerotrust tab on click", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/v1/session") return new Response(JSON.stringify({ token: "t" }), { status: 200 });
+        if (url === "/api/v1/health") return new Response(JSON.stringify({ ok: true, ollama_ok: true, online: false }), { status: 200 });
+        if (url === "/api/v1/winai/status") {
+          return new Response(
+            JSON.stringify({ available: true, kill_epoch: 3, killed: false, audit_chain_valid: true, audit_count: 5, lease_key_id: "k1", kg_facts_count: 0, rag_chunks_count: 0, forged_skills_count: 0, approved_skills_count: 0, quarantined_skills_count: 0, loop_guard_cooling: 0, pwa_available: true, pwa_url: "/pwa/", telegram_locked: false, telegram_configured: false }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 404 });
+      }),
+    );
+
+    render(<App />);
+    const ztBtn = await screen.findByTestId("system-zerotrust-link");
+    await waitFor(() => expect(ztBtn).toHaveTextContent("e3 · OK"));
+    fireEvent.click(ztBtn);
+    expect(screen.getByRole("tab", { name: "Zero-Trust" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("winai-telegram-badge")).toHaveTextContent("TG: Not configured");
+    vi.unstubAllGlobals();
+  });
 });

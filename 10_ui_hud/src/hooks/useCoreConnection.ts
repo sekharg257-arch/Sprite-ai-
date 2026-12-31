@@ -4,6 +4,7 @@ import type { EngineSummary, RepoEngineItem } from "../panels/RepoEnginesPanel";
 import type { IngestedRepo, RepoUsageMode } from "../panels/RepoUpdatePanel";
 import type { SelfDevDraft, SelfDevRecord } from "../panels/SelfDevPanel";
 import { useAgentOsData } from "./useAgentOsData";
+import { useWinAiData } from "./useWinAiData";
 import type {
   ActivityTag,
   AuditEntry,
@@ -188,6 +189,7 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
     appendTurn,
     pushAudit,
   });
+  const winAi = useWinAiData({ tokenRef, ensureToken, authHeaders, pushAudit });
 
   const refreshPanels = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -236,10 +238,11 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
         if (sh && typeof sh === "object") setSelfHealStatus(sh);
       }
       void agentOs.refreshAgentOs();
+      void winAi.refreshWinAi();
     } catch {
       // Offline preview
     }
-  }, [agentOs.refreshAgentOs]);
+  }, [agentOs.refreshAgentOs, winAi.refreshWinAi]);
 
   const connectCore = useCallback(async () => {
     if (retryTimerRef.current !== null) {
@@ -776,5 +779,6 @@ export function useCoreConnection(appendTurn: (turn: ChatTurn) => void) {
     handleSaveKey,
     handleDeleteKey,
     ...agentOs,
+    ...winAi,
   };
 }
